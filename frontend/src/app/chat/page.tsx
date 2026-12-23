@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { CartPanel } from "@/components/cart/CartPanel";
+import { ChatMarkdown } from "@/components/chat/ChatMarkdown";
 import { ConfirmOrderCard } from "@/components/chat/ConfirmOrderCard";
 import { ToolCallTrace } from "@/components/chat/ToolCallTrace";
 import { OrderStatusStepper } from "@/components/order/OrderStatusStepper";
@@ -477,8 +478,8 @@ export default function ChatPage() {
                         )}
 
                         {msg.content && (
-                          <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 whitespace-pre-wrap leading-relaxed shadow-xs">
-                            {msg.content}
+                          <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 shadow-xs">
+                            <ChatMarkdown content={msg.content} />
                           </div>
                         )}
 
