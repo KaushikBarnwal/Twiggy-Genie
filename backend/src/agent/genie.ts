@@ -84,7 +84,7 @@ export async function runGenieTurn(params: RunGenieParams): Promise<{
       system: buildGenieSystemPrompt(params.user, env.HIGH_VALUE_THRESHOLD_INR),
       messages: coreMessages,
       tools: mcp.tools,
-      stopWhen: stepCountIs(10),
+      stopWhen: stepCountIs(14),
       temperature: 0.2,
       abortSignal: params.abortSignal,
     });

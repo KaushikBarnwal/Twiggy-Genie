@@ -1,5 +1,6 @@
 // Estimated USD per 1M tokens (approximate public rates for transparent eval reporting)
 const MODEL_RATES_USD_PER_1M: Record<string, { input: number; output: number }> = {
+  "gemini-3.5-flash-lite": { input: 0.1, output: 0.4 },
   "gemini-2.5-flash": { input: 0.3, output: 2.5 },
   "gemini-2.5-flash-lite": { input: 0.1, output: 0.4 },
   "gemini-2.5-pro": { input: 1.25, output: 10.0 },

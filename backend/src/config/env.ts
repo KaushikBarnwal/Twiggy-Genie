@@ -15,7 +15,7 @@ const envSchema = z.object({
   CONFIRMATION_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   HIGH_VALUE_THRESHOLD_INR: z.coerce.number().int().positive().default(2000),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().optional(),
-  GENIE_MODEL: z.string().default("gemini-2.5-flash"),
+  GENIE_MODEL: z.string().default("gemini-3.5-flash-lite"),
   MCP_SERVER_URL: z.string().url().default("http://localhost:4000/mcp"),
 });
 
