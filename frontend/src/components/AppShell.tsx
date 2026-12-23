@@ -2,16 +2,19 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   LogOut,
   MapPin,
   MessageSquare,
   Package,
+  Plug,
   ShieldAlert,
   Sparkles,
   User,
   Wallet,
 } from "lucide-react";
+import { McpConnectModal } from "@/components/McpConnectModal";
 import { clearToken } from "@/lib/api";
 import type { UserProfile } from "@/lib/types";
 
@@ -30,6 +33,7 @@ const DIET_BADGE_STYLES: Record<string, string> = {
 export function AppShell({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
+  const [mcpOpen, setMcpOpen] = useState(false);
 
   const handleLogout = () => {
     clearToken();
@@ -102,6 +106,15 @@ export function AppShell({ user, children }: AppShellProps) {
           })}
           <button
             type="button"
+            onClick={() => setMcpOpen(true)}
+            title="Connect via MCP"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 transition cursor-pointer ml-1"
+          >
+            <Plug className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline text-xs font-semibold">MCP</span>
+          </button>
+          <button
+            type="button"
             onClick={handleLogout}
             title="Log out"
             className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
@@ -111,6 +124,8 @@ export function AppShell({ user, children }: AppShellProps) {
           </button>
         </nav>
       </header>
+
+      <McpConnectModal open={mcpOpen} onClose={() => setMcpOpen(false)} />
 
       <main className="flex-1 flex flex-col min-h-0">{children}</main>
     </div>
