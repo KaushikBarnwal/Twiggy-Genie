@@ -80,6 +80,18 @@ export async function loginApi(email: string, password: string) {
   );
 }
 
+export async function createDemoSessionApi(profile: {
+  diet: Diet;
+  allergens: string[];
+  city: string;
+  budget: number;
+}) {
+  return apiFetch<{ token: string; user: { id: string } }>("/api/eval/token", {
+    method: "POST",
+    body: JSON.stringify(profile),
+  });
+}
+
 export async function signupApi(input: {
   name: string;
   email: string;
