@@ -1,0 +1,599 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Loader2,
+  Send,
+  ShoppingBag,
+  Sparkles,
+  Square,
+  Zap,
+} from "lucide-react";
+import { AppShell } from "@/components/AppShell";
+import { CartPanel } from "@/components/cart/CartPanel";
+import { ConfirmOrderCard } from "@/components/chat/ConfirmOrderCard";
+import { ToolCallTrace } from "@/components/chat/ToolCallTrace";
+import { OrderStatusStepper } from "@/components/order/OrderStatusStepper";
+import {
+  ApiError,
+  clearCartApi,
+  clearToken,
+  getCartApi,
+  getProfileApi,
+  getToken,
+  listOrdersApi,
+  placeOrderApi,
+  previewOrderApi,
+  streamChatApi,
+  subscribeOrderStream,
+  updateCartItemApi,
+} from "@/lib/api";
+import type {
+  CartView,
+  ChatMessage,
+  OrderDetail,
+  OrderPreview,
+  ToolTraceItem,
+  UserProfile,
+} from "@/lib/types";
+
+function makeId(): string {
+  return typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random()}`;
+}
+
+export default function ChatPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<UserProfile | null>(null);
+  const [cart, setCart] = useState<CartView | null>(null);
+  const [cartLoading, setCartLoading] = useState(true);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [streaming, setStreaming] = useState(false);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [activeOrders, setActiveOrders] = useState<Record<string, OrderDetail>>({});
+  const [latestActiveOrder, setLatestActiveOrder] = useState<OrderDetail | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const subscriptionsRef = useRef<Map<string, () => void>>(new Map());
+
+  const refreshCart = useCallback(async () => {
+    try {
+      const res = await getCartApi();
+      setCart(res.cart);
+    } catch {
+      // handled on main auth calls
+    } finally {
+      setCartLoading(false);
+    }
+  }, []);
+
+  const trackOrderLive = useCallback((orderId: string) => {
+    if (subscriptionsRef.current.has(orderId)) return;
+    const unsubscribe = subscribeOrderStream(orderId, (updated) => {
+      setActiveOrders((prev) => ({ ...prev, [orderId]: updated }));
+      if (updated.status !== "DELIVERED" && updated.status !== "CANCELLED") {
+        setLatestActiveOrder(updated);
+      } else {
+        setLatestActiveOrder((curr) =>
+          curr?.order_id === orderId ? null : curr
+        );
+      }
+    });
+    subscriptionsRef.current.set(orderId, unsubscribe);
+  }, []);
+
+  useEffect(() => {
+    if (!getToken()) {
+      router.replace("/login");
+      return;
+    }
+
+    void Promise.all([getProfileApi(), getCartApi(), listOrdersApi()])
+      .then(([profileRes, cartRes, ordersRes]) => {
+        setUser(profileRes.user);
+        setCart(cartRes.cart);
+        const inProgress = ordersRes.orders.find(
+          (o) => o.status !== "DELIVERED" && o.status !== "CANCELLED"
+        );
+        if (inProgress) {
+          setLatestActiveOrder(inProgress);
+          trackOrderLive(inProgress.order_id);
+        }
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          clearToken();
+          router.replace("/login");
+        } else {
+          setErrorBanner("Could not connect to backend API. Is it running?");
+        }
+      })
+      .finally(() => setCartLoading(false));
+
+    const subs = subscriptionsRef.current;
+    return () => {
+      abortRef.current?.abort();
+      subs.forEach((unsub) => unsub());
+      subs.clear();
+    };
+  }, [router, trackOrderLive]);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({
+      top: scrollRef.current.scrollHeight,
+      behavior: "smooth",
+    });
+  }, [messages, streaming]);
+
+  const sendMessage = async (textOverride?: string) => {
+    const text = (textOverride ?? input).trim();
+    if (!text || streaming) return;
+
+    setErrorBanner(null);
+    setInput("");
+
+    const userMsg: ChatMessage = { id: makeId(), role: "user", content: text };
+    const assistantId = makeId();
+    const assistantMsg: ChatMessage = {
+      id: assistantId,
+      role: "assistant",
+      content: "",
+      tools: [],
+    };
+
+    const historyForApi = [...messages, userMsg].map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    setMessages((prev) => [...prev, userMsg, assistantMsg]);
+    setStreaming(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      await streamChatApi(
+        historyForApi,
+        (event) => {
+          if (event.type === "text-delta") {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, content: m.content + event.text }
+                  : m
+              )
+            );
+          } else if (event.type === "tool-call") {
+            const newTool: ToolTraceItem = {
+              toolCallId: event.toolCallId,
+              name: event.name,
+              status: "running",
+              latency_ms: null,
+              error_code: null,
+              input: event.input,
+              output: undefined,
+            };
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, tools: [...(m.tools ?? []), newTool] }
+                  : m
+              )
+            );
+          } else if (event.type === "tool-result") {
+            const isBlocked =
+              !event.ok &&
+              event.error_code !== null &&
+              [
+                "ALLERGEN_BLOCKED",
+                "DIET_VIOLATION",
+                "RESTAURANT_CLOSED",
+                "HIGH_VALUE_CONFIRM_REQUIRED",
+                "CART_MODIFIED",
+              ].includes(event.error_code);
+
+            setMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== assistantId) return m;
+                const tools = (m.tools ?? []).map((t) =>
+                  t.toolCallId === event.toolCallId
+                    ? {
+                        ...t,
+                        status: event.ok
+                          ? ("success" as const)
+                          : isBlocked
+                          ? ("blocked" as const)
+                          : ("error" as const),
+                        latency_ms: event.latency_ms,
+                        error_code: event.error_code,
+                        output: event.output,
+                      }
+                    : t
+                );
+
+                let preview: OrderPreview | undefined = m.preview;
+                let orderId: string | undefined = m.orderId;
+
+                const out = event.output as Record<string, unknown> | undefined;
+                if (
+                  event.ok &&
+                  event.name === "preview_order" &&
+                  out &&
+                  typeof out.confirmation_id === "string"
+                ) {
+                  preview = out as unknown as OrderPreview;
+                }
+                if (
+                  event.ok &&
+                  event.name === "place_order" &&
+                  out &&
+                  typeof out.order_id === "string"
+                ) {
+                  orderId = out.order_id;
+                  preview = undefined;
+                  trackOrderLive(out.order_id);
+                }
+
+                return { ...m, tools, preview, orderId };
+              })
+            );
+
+            if (
+              event.ok &&
+              (event.name === "add_to_cart" ||
+                event.name === "place_order" ||
+                event.name === "view_cart")
+            ) {
+              void refreshCart();
+            }
+          } else if (event.type === "done") {
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId
+                  ? { ...m, metrics: event.metrics }
+                  : m
+              )
+            );
+            void refreshCart();
+          } else if (event.type === "error") {
+            setErrorBanner(event.message);
+          }
+        },
+        controller.signal
+      );
+    } catch (err) {
+      if (!controller.signal.aborted) {
+        setErrorBanner(
+          err instanceof ApiError
+            ? err.message
+            : "Stream interrupted. Please try again."
+        );
+      }
+    } finally {
+      setStreaming(false);
+      abortRef.current = null;
+    }
+  };
+
+  const handleStop = () => {
+    abortRef.current?.abort();
+    setStreaming(false);
+  };
+
+  const handleUpdateQty = async (dishId: string, qty: number) => {
+    try {
+      const res = await updateCartItemApi(dishId, qty);
+      setCart(res.cart);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Cart update failed.");
+    }
+  };
+
+  const handleClearCart = async () => {
+    try {
+      const res = await clearCartApi();
+      setCart(res.cart);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Could not clear cart.");
+    }
+  };
+
+  const handlePreviewButton = async () => {
+    setErrorBanner(null);
+    setMobileCartOpen(false);
+    try {
+      const res = await previewOrderApi();
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: makeId(),
+          role: "assistant",
+          content: "Here is your order preview. Please review and confirm to place it.",
+          preview: res.preview,
+        },
+      ]);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : "Could not preview order.");
+    }
+  };
+
+  const handleConfirmCard = async (
+    confirmationId: string,
+    acknowledgeHighValue: boolean
+  ) => {
+    const res = await placeOrderApi(confirmationId, acknowledgeHighValue);
+    trackOrderLive(res.order.order_id);
+    await refreshCart();
+    setMessages((prev) => [
+      ...prev.map((m) =>
+        m.preview?.confirmation_id === confirmationId
+          ? { ...m, preview: undefined }
+          : m
+      ),
+      {
+        id: makeId(),
+        role: "assistant",
+        content: `Order placed! Tracking live updates below.`,
+        orderId: res.order.order_id,
+      },
+    ]);
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <Loader2 className="h-5 w-5 animate-spin text-orange-600" />
+      </div>
+    );
+  }
+
+  const starterPrompts = [
+    `Something spicy under ₹${Math.min(user.defaultBudget, 300)} arriving in 30 mins`,
+    `Top-rated ${user.diet} restaurants in ${user.city}`,
+    `Find me a quick lunch under ₹${user.defaultBudget}`,
+    `Surprise me with something light`,
+  ];
+
+  return (
+    <AppShell user={user}>
+      <div className="flex-1 flex min-h-0 h-[calc(100vh-3.5rem)] relative">
+        {/* Main Chat Pane */}
+        <section className="flex-1 flex flex-col min-w-0">
+          {latestActiveOrder && (
+            <Link
+              href={`/orders/${latestActiveOrder.order_id}`}
+              className="px-4 py-2 bg-orange-50 border-b border-orange-200 flex items-center justify-between text-xs text-orange-900 hover:bg-orange-100/70 transition"
+            >
+              <span className="flex items-center gap-2 font-medium truncate">
+                <span className="h-2 w-2 rounded-full bg-orange-500 animate-pulse shrink-0" />
+                Order #{latestActiveOrder.order_id.slice(0, 8)} ·{" "}
+                <strong>{latestActiveOrder.status}</strong> ·{" "}
+                {latestActiveOrder.restaurant.name}
+              </span>
+              <span className="inline-flex items-center gap-1 font-semibold shrink-0">
+                Track <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </Link>
+          )}
+
+          {errorBanner && (
+            <div className="mx-4 mt-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 flex items-center justify-between gap-2">
+              <span>{errorBanner}</span>
+              <button
+                type="button"
+                onClick={() => setErrorBanner(null)}
+                className="font-semibold underline cursor-pointer shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          <div
+            ref={scrollRef}
+            className="flex-1 overflow-y-auto px-4 py-5 space-y-4"
+          >
+            {messages.length === 0 ? (
+              <div className="max-w-xl mx-auto pt-8 sm:pt-14 text-center space-y-5">
+                <div className="h-12 w-12 mx-auto rounded-2xl bg-orange-600 text-white flex items-center justify-center shadow-sm">
+                  <Sparkles className="h-6 w-6" />
+                </div>
+                <div className="space-y-1.5">
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                    Hey {user.name.split(" ")[0]}, what are you craving?
+                  </h1>
+                  <p className="text-sm text-slate-500">
+                    Filtering for <strong className="capitalize">{user.diet}</strong>{" "}
+                    in <strong>{user.city}</strong>
+                    {user.allergens.length > 0
+                      ? ` · blocking ${user.allergens.join(", ")}`
+                      : ""}
+                    . Every guardrail runs in code over MCP.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">
+                  {starterPrompts.map((prompt) => (
+                    <button
+                      key={prompt}
+                      type="button"
+                      onClick={() => void sendMessage(prompt)}
+                      className="rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-xs font-medium text-slate-700 hover:border-orange-400 hover:bg-orange-50/40 transition cursor-pointer"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="max-w-2xl mx-auto space-y-4 pb-4">
+                {messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`flex ${
+                      msg.role === "user" ? "justify-end" : "justify-start"
+                    }`}
+                  >
+                    {msg.role === "user" ? (
+                      <div className="max-w-[82%] rounded-2xl rounded-br-sm bg-slate-900 text-white px-4 py-2.5 text-sm whitespace-pre-wrap">
+                        {msg.content}
+                      </div>
+                    ) : (
+                      <div className="w-full max-w-[92%] space-y-1">
+                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mb-0.5">
+                          <Sparkles className="h-3 w-3 text-orange-600" />
+                          Genie
+                          {msg.metrics && (
+                            <span className="font-mono font-normal text-slate-400 inline-flex items-center gap-1 ml-1">
+                              <Zap className="h-2.5 w-2.5" />
+                              {(msg.metrics.total_latency_ms / 1000).toFixed(1)}s ·{" "}
+                              {msg.metrics.total_tool_calls} tools · $
+                              {msg.metrics.estimated_cost_usd.toFixed(5)}
+                            </span>
+                          )}
+                        </div>
+
+                        {msg.tools && msg.tools.length > 0 && (
+                          <ToolCallTrace items={msg.tools} />
+                        )}
+
+                        {msg.content && (
+                          <div className="rounded-2xl rounded-tl-sm border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 whitespace-pre-wrap leading-relaxed shadow-xs">
+                            {msg.content}
+                          </div>
+                        )}
+
+                        {!msg.content && streaming && msg.id === messages[messages.length - 1]?.id && (
+                          <div className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2 text-xs text-slate-500">
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-600" />
+                            Thinking...
+                          </div>
+                        )}
+
+                        {msg.preview && (
+                          <ConfirmOrderCard
+                            preview={msg.preview}
+                            cartHash={cart?.cart_hash ?? null}
+                            onConfirm={handleConfirmCard}
+                            onRefreshPreview={handlePreviewButton}
+                            onDismiss={() =>
+                              setMessages((prev) =>
+                                prev.map((m) =>
+                                  m.id === msg.id ? { ...m, preview: undefined } : m
+                                )
+                              )
+                            }
+                          />
+                        )}
+
+                        {msg.orderId && activeOrders[msg.orderId] && (
+                          <OrderStatusStepper
+                            order={activeOrders[msg.orderId]!}
+                            compact
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Mobile Sticky Cart Bar */}
+          {cart && cart.item_count > 0 && (
+            <div className="lg:hidden px-4 py-2 border-t border-slate-200 bg-white">
+              <button
+                type="button"
+                onClick={() => setMobileCartOpen(true)}
+                className="w-full rounded-xl bg-orange-600 text-white px-4 py-2 text-xs font-semibold flex items-center justify-between cursor-pointer"
+              >
+                <span className="flex items-center gap-1.5">
+                  <ShoppingBag className="h-4 w-4" />
+                  View Cart · {cart.item_count} item
+                  {cart.item_count > 1 ? "s" : ""}
+                </span>
+                <span className="font-mono">₹{cart.total_amount}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Composer */}
+          <div className="border-t border-slate-200 bg-white p-3 sm:p-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendMessage();
+              }}
+              className="max-w-2xl mx-auto flex items-end gap-2"
+            >
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask Genie... e.g. 'make it two' or 'swap for something less spicy'"
+                className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+              />
+              {streaming ? (
+                <button
+                  type="button"
+                  onClick={handleStop}
+                  className="shrink-0 h-10 w-10 rounded-xl bg-slate-800 text-white flex items-center justify-center hover:bg-slate-900 transition cursor-pointer"
+                  title="Stop generating"
+                >
+                  <Square className="h-4 w-4 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!input.trim()}
+                  className="shrink-0 h-10 w-10 rounded-xl bg-orange-600 text-white flex items-center justify-center hover:bg-orange-700 disabled:opacity-40 transition cursor-pointer"
+                  title="Send message"
+                >
+                  <Send className="h-4 w-4" />
+                </button>
+              )}
+            </form>
+          </div>
+        </section>
+
+        {/* Desktop Live Cart Panel */}
+        <aside className="hidden lg:block w-[340px] shrink-0 h-full">
+          <CartPanel
+            cart={cart}
+            userBudget={user.defaultBudget}
+            loading={cartLoading}
+            onUpdateQty={handleUpdateQty}
+            onClear={handleClearCart}
+            onPreview={handlePreviewButton}
+          />
+        </aside>
+
+        {/* Mobile Cart Drawer */}
+        {mobileCartOpen && (
+          <div className="fixed inset-0 z-40 lg:hidden flex justify-end bg-black/40">
+            <div className="w-full max-w-sm h-full bg-white shadow-xl">
+              <CartPanel
+                cart={cart}
+                userBudget={user.defaultBudget}
+                loading={cartLoading}
+                onUpdateQty={handleUpdateQty}
+                onClear={handleClearCart}
+                onPreview={handlePreviewButton}
+                onCloseMobile={() => setMobileCartOpen(false)}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    </AppShell>
+  );
+}
