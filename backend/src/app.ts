@@ -7,6 +7,7 @@ import { errorHandler } from "./middleware/error.js";
 import authRoutes from "./routes/auth.routes.js";
 import cartRoutes from "./routes/cart.routes.js";
 import catalogRoutes from "./routes/catalog.routes.js";
+import chatRoutes from "./routes/chat.routes.js";
 import evalRoutes from "./routes/eval.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import profileRoutes from "./routes/profile.routes.js";
@@ -38,6 +39,7 @@ export function createApp() {
   app.use("/api/catalog", catalogRoutes);
   app.use("/api/cart", cartRoutes);
   app.use("/api/orders", orderRoutes);
+  app.use("/api/chat", chatRoutes);
 
   // Remote MCP server (Streamable HTTP, per-user bearer auth)
   app.use("/mcp", mcpRouter);
