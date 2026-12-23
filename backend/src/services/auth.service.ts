@@ -8,6 +8,7 @@ import { getEnv } from "../config/env.js";
 import { normalizeAllergens, type UserDiet } from "../guardrails/index.js";
 import { getCityDefault } from "../utils/city-defaults.js";
 import { AppError } from "../utils/errors.js";
+import { isUuid } from "../utils/uuid.js";
 
 export interface PublicUser {
   id: string;
@@ -77,6 +78,9 @@ export function verifyUserToken(token: string): AuthTokenPayload {
 }
 
 export async function getUserById(userId: string): Promise<PublicUser> {
+  if (!isUuid(userId)) {
+    throw new AppError("UNAUTHORIZED", "Invalid user ID in token.", 401);
+  }
   const [row] = await db.select().from(users).where(eq(users.id, userId));
   if (!row) {
     throw new AppError("UNAUTHORIZED", "User not found for token.", 401);

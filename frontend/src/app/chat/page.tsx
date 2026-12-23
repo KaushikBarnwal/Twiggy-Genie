@@ -148,10 +148,12 @@ export default function ChatPage() {
       tools: [],
     };
 
-    const historyForApi = [...messages, userMsg].map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
+    const historyForApi = [...messages, userMsg]
+      .filter((m) => m.content.trim().length > 0)
+      .map((m) => ({
+        role: m.role,
+        content: m.content,
+      }));
 
     setMessages((prev) => [...prev, userMsg, assistantMsg]);
     setStreaming(true);
@@ -200,9 +202,26 @@ export default function ChatPage() {
                 "CART_MODIFIED",
               ].includes(event.error_code);
 
+            const out = event.output as Record<string, unknown> | undefined;
+            const isNewPreview =
+              event.ok &&
+              event.name === "preview_order" &&
+              out &&
+              typeof out.confirmation_id === "string";
+            const isPlacedOrder =
+              event.ok &&
+              event.name === "place_order" &&
+              out &&
+              typeof out.order_id === "string";
+
             setMessages((prev) =>
               prev.map((m) => {
-                if (m.id !== assistantId) return m;
+                // Clear stale ConfirmOrderCards on earlier messages once a new preview or order arrives
+                if (m.id !== assistantId) {
+                  return (isNewPreview || isPlacedOrder) && m.preview
+                    ? { ...m, preview: undefined }
+                    : m;
+                }
                 const tools = (m.tools ?? []).map((t) =>
                   t.toolCallId === event.toolCallId
                     ? {
@@ -222,29 +241,21 @@ export default function ChatPage() {
                 let preview: OrderPreview | undefined = m.preview;
                 let orderId: string | undefined = m.orderId;
 
-                const out = event.output as Record<string, unknown> | undefined;
-                if (
-                  event.ok &&
-                  event.name === "preview_order" &&
-                  out &&
-                  typeof out.confirmation_id === "string"
-                ) {
+                if (isNewPreview) {
                   preview = out as unknown as OrderPreview;
                 }
-                if (
-                  event.ok &&
-                  event.name === "place_order" &&
-                  out &&
-                  typeof out.order_id === "string"
-                ) {
-                  orderId = out.order_id;
+                if (isPlacedOrder) {
+                  orderId = out.order_id as string;
                   preview = undefined;
-                  trackOrderLive(out.order_id);
                 }
 
                 return { ...m, tools, preview, orderId };
               })
             );
+
+            if (isPlacedOrder && typeof out?.order_id === "string") {
+              trackOrderLive(out.order_id);
+            }
 
             if (
               event.ok &&
@@ -312,7 +323,7 @@ export default function ChatPage() {
     try {
       const res = await previewOrderApi();
       setMessages((prev) => [
-        ...prev,
+        ...prev.map((m) => (m.preview ? { ...m, preview: undefined } : m)),
         {
           id: makeId(),
           role: "assistant",
@@ -494,11 +505,21 @@ export default function ChatPage() {
                           />
                         )}
 
-                        {msg.orderId && activeOrders[msg.orderId] && (
-                          <OrderStatusStepper
-                            order={activeOrders[msg.orderId]!}
-                            compact
-                          />
+                        {msg.orderId && (
+                          activeOrders[msg.orderId] ? (
+                            <OrderStatusStepper
+                              order={activeOrders[msg.orderId]!}
+                              compact
+                            />
+                          ) : (
+                            <Link
+                              href={`/orders/${msg.orderId}`}
+                              className="inline-flex items-center gap-1.5 mt-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100 transition"
+                            >
+                              Track order #{msg.orderId.slice(0, 8)}
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </Link>
+                          )
                         )}
                       </div>
                     )}

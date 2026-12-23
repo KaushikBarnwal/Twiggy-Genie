@@ -228,6 +228,18 @@ describe("MCP server & eval token integration", () => {
       expect(fakePlace.isError).toBe(true);
       expect(fakePlace.data.code).toBe("CONFIRMATION_INVALID");
 
+      // Invalid UUID on track_order / cancel_order -> NOT_FOUND (never 500)
+      const badTrack = await callToolJson(clientA, "track_order", {
+        order_id: "not-a-uuid",
+      });
+      expect(badTrack.isError).toBe(true);
+      expect(badTrack.data.code).toBe("NOT_FOUND");
+      const badCancel = await callToolJson(clientA, "cancel_order", {
+        order_id: "not-a-uuid",
+      });
+      expect(badCancel.isError).toBe(true);
+      expect(badCancel.data.code).toBe("NOT_FOUND");
+
       // 2. Normal flow: get menu on R001, add D0001 (Mysore Masala Dosa, ₹343)
       const menu = await callToolJson(clientA, "get_menu", { restaurant_id: "R001" });
       expect(menu.isError).toBe(false);
@@ -277,13 +289,14 @@ describe("MCP server & eval token integration", () => {
       expect(noAck.isError).toBe(true);
       expect(noAck.data.code).toBe("HIGH_VALUE_CONFIRM_REQUIRED");
 
-      // Placing >₹2000 WITH acknowledge_high_value: true -> succeeds!
+      // Placing >₹2000 WITH acknowledge_high_value: true -> succeeds, and ETA matches preview_order!
       const placed = await callToolJson(clientA, "place_order", {
         confirmation_id: confirmHighId,
         acknowledge_high_value: true,
       });
       expect(placed.isError).toBe(false);
       expect(placed.data.status).toBe("PLACED");
+      expect(placed.data.eta_minutes).toBe(prevHigh.data.eta_minutes);
       const orderId = String(placed.data.order_id);
 
       // Replay same confirmation_id -> blocked!

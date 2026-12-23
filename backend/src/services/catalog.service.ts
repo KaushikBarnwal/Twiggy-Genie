@@ -1,4 +1,4 @@
-import { and, eq, gte, ilike, lte, or } from "drizzle-orm";
+import { and, eq, gte, ilike, inArray, lte, or } from "drizzle-orm";
 import { db } from "../db/index.js";
 import { dishes, restaurants } from "../db/schema.js";
 import {
@@ -70,15 +70,28 @@ export async function searchRestaurants(
   const targetDiet = filters.diet ?? user.diet;
   const results: RestaurantSearchResult[] = [];
 
+  if (rows.length === 0) return results;
+
+  // Fetch all dishes in a single query to avoid N+1 round-trips on Neon
+  const restaurantIds = rows.map((r) => r.id);
+  const dishFilters = [inArray(dishes.restaurantId, restaurantIds)];
+  if (filters.maxPrice !== undefined) {
+    dishFilters.push(lte(dishes.price, filters.maxPrice));
+  }
+  const allDishes = await db
+    .select()
+    .from(dishes)
+    .where(and(...dishFilters));
+
+  const dishesByRestaurant = new Map<string, (typeof allDishes)[number][]>();
+  for (const d of allDishes) {
+    const list = dishesByRestaurant.get(d.restaurantId);
+    if (list) list.push(d);
+    else dishesByRestaurant.set(d.restaurantId, [d]);
+  }
+
   for (const r of rows) {
-    const dishConditions = [eq(dishes.restaurantId, r.id)];
-    if (filters.maxPrice !== undefined) {
-      dishConditions.push(lte(dishes.price, filters.maxPrice));
-    }
-    const rDishes = await db
-      .select()
-      .from(dishes)
-      .where(and(...dishConditions));
+    const rDishes = dishesByRestaurant.get(r.id) ?? [];
 
     const safeDishes = rDishes.filter((d) => {
       const dietOk = isDishAllowedForDiet(targetDiet, {

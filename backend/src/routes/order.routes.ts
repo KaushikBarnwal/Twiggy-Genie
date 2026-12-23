@@ -108,7 +108,7 @@ router.get("/:id/stream", async (req, res, next) => {
       }
     }, 3000);
 
-    req.on("close", () => {
+    res.on("close", () => {
       clearInterval(timer);
     });
   } catch (err) {

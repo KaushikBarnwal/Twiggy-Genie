@@ -59,20 +59,16 @@ export function computeCartHash(
 }
 
 async function getOrCreateCartRow(userId: string) {
-  const [existing] = await db
-    .select()
-    .from(carts)
-    .where(eq(carts.userId, userId));
-  if (existing) return existing;
-
-  const [created] = await db
+  await db
     .insert(carts)
     .values({ userId, restaurantId: null })
-    .returning();
-  if (!created) {
+    .onConflictDoNothing({ target: carts.userId });
+
+  const [row] = await db.select().from(carts).where(eq(carts.userId, userId));
+  if (!row) {
     throw new AppError("CONFLICT", "Could not initialize user cart.", 500);
   }
-  return created;
+  return row;
 }
 
 export async function viewCart(user: PublicUser): Promise<CartView> {

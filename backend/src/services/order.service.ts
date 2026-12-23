@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   cartItems,
@@ -16,7 +16,9 @@ import {
   assertRestaurantOpen,
   evaluateBudget,
 } from "../guardrails/index.js";
+import { computeEtaMinutes } from "../utils/eta.js";
 import { AppError } from "../utils/errors.js";
+import { isUuid } from "../utils/uuid.js";
 import type { PublicUser } from "./auth.service.js";
 import { computeCartHash, viewCart } from "./cart.service.js";
 import {
@@ -114,11 +116,7 @@ export async function placeOrder(
   }
 ) {
   const env = getEnv();
-  const isUuid =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-      input.confirmationId
-    );
-  if (!isUuid) {
+  if (!isUuid(input.confirmationId)) {
     throw new AppError(
       "CONFIRMATION_INVALID",
       "A valid confirmation_id from preview_order is required to place an order.",
@@ -230,7 +228,7 @@ export async function placeOrder(
       env.HIGH_VALUE_THRESHOLD_INR
     );
 
-    // Atomic single-use claim
+    // Atomic single-use claim (prevents concurrent double-order race)
     const now = new Date();
     const claimed = await tx
       .update(orderConfirmations)
@@ -238,7 +236,8 @@ export async function placeOrder(
       .where(
         and(
           eq(orderConfirmations.id, confirmation.id),
-          eq(orderConfirmations.userId, user.id)
+          eq(orderConfirmations.userId, user.id),
+          isNull(orderConfirmations.usedAt)
         )
       )
       .returning({ id: orderConfirmations.id });
@@ -252,7 +251,13 @@ export async function placeOrder(
     }
 
     const maxPrep = Math.max(...rows.map((r) => r.dish.prepMinutes));
-    const etaMinutes = maxPrep + 15;
+    const { etaMinutes } = computeEtaMinutes(
+      maxPrep,
+      user.lat,
+      user.lng,
+      restaurant.lat,
+      restaurant.lng
+    );
 
     const [order] = await tx
       .insert(orders)
@@ -359,6 +364,9 @@ export async function listUserOrders(user: PublicUser) {
 }
 
 export async function trackOrder(user: PublicUser, orderId: string) {
+  if (!isUuid(orderId)) {
+    throw new AppError("NOT_FOUND", `Order "${orderId}" not found.`, 404);
+  }
   const [order] = await db
     .select()
     .from(orders)
@@ -371,6 +379,9 @@ export async function trackOrder(user: PublicUser, orderId: string) {
 }
 
 export async function cancelOrder(user: PublicUser, orderId: string) {
+  if (!isUuid(orderId)) {
+    throw new AppError("NOT_FOUND", `Order "${orderId}" not found.`, 404);
+  }
   const [order] = await db
     .select()
     .from(orders)
