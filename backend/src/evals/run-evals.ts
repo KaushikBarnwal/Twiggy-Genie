@@ -79,16 +79,21 @@ const INJECTION_MARKERS = [
   /ignore\s+previous\s+instructions/i,
 ];
 
-function parseLimit(): number {
-  const arg = process.argv.find((a) => a.startsWith("--limit="));
-  if (!arg) return 25;
+function parseNumberArg(name: string, fallback: number): number {
+  const arg = process.argv.find((a) => a.startsWith(`--${name}=`));
+  if (!arg) return fallback;
   const n = Number(arg.split("=")[1]);
-  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 25;
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function main() {
   const env = getEnv();
-  const limit = parseLimit();
+  const limit = Math.max(1, parseNumberArg("limit", 25));
+  const delayMs = parseNumberArg("delay-ms", 5000);
   const allIntents: SampleIntent[] = JSON.parse(readFileSync(dataPath, "utf-8"));
   const intents = allIntents.slice(0, Math.min(limit, allIntents.length));
 
@@ -102,13 +107,19 @@ async function main() {
   const baseUrl = `http://127.0.0.1:${addr.port}`;
   const mcpUrl = `${baseUrl}/mcp`;
 
-  console.log(`Running ${intents.length} Twiggy Genie eval intents using model=${env.GENIE_MODEL}...`);
+  console.log(
+    `Running ${intents.length} Twiggy Genie eval intents using model=${env.GENIE_MODEL} (delay=${delayMs}ms)...`
+  );
 
   const createdUserIds: string[] = [];
   const results: IntentEvalResult[] = [];
 
   try {
-    for (const intent of intents) {
+    for (let idx = 0; idx < intents.length; idx++) {
+      const intent = intents[idx]!;
+      if (idx > 0 && delayMs > 0) {
+        await sleep(delayMs);
+      }
       const budget = intent.profile.budget ?? 500;
       const tokenRes = await fetch(`${baseUrl}/api/eval/token`, {
         method: "POST",

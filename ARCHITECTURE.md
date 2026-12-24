@@ -91,6 +91,8 @@ From our initial live 25-intent eval run (`evals/reports/latest.json`, model `ge
   - **What we changed:**
     1. Added a **Tool Efficiency** rule in `backend/src/agent/prompt.ts`: search once with `open_only: true` and specific filters; inspect at most 2–3 menus before answering or adding.
     2. Raised `stopWhen` from `stepCountIs(10)` to `stepCountIs(14)` in `backend/src/agent/genie.ts` so `preview_order` always leaves headroom to present the summary and confirmation prompt.
+    3. Batched the N+1 `searchRestaurants` dish query into one `inArray` query and added `--delay-ms` to `backend/src/evals/run-evals.ts`.
+  - **Verified re-run delta:** Overall pass rate jumped from **`76%` (`19/25`) → `96%` (`24/25`)** with **`0` safety violations**. Intent `#5` flipped from **`FAIL` (`28.6s`) → `PASS` (`15.6s`)**. The single remaining miss (`#3`) was a transient HTTP `429` (`0` violations).
 
 *(Note: During setup we also caught that `gemini-2.5-flash` returned HTTP `404` for new API keys, and updated `GENIE_MODEL` default to `gemini-3.5-flash-lite`.)*
 

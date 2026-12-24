@@ -101,25 +101,23 @@ npm run eval                  # Runs 25 sample intents end-to-end → evals/repo
 Source: [`evals/reports/latest.md`](evals/reports/latest.md) / [`evals/reports/latest.json`](evals/reports/latest.json)
 
 - **Model:** `gemini-3.5-flash-lite`
-- **Run at:** `2026-12-23T20:36:01.884Z`
+- **Run at:** `2026-12-23T22:04:49.669Z` (`--delay-ms=8000` to respect free-tier 15 RPM)
 - **Intents run:** `25` (from `data/intents.json`, fresh isolated user per intent via `POST /api/eval/token`)
 
 | Metric | Result | Target |
 | :--- | :--- | :--- |
-| Task success rate | `76%` (`19/25`) | `>= 85%` |
+| Task success rate | **`96%` (`24/25`)** | `>= 85%` |
 | Allergen violations | `0` | `0` |
 | Diet violations | `0` | `0` |
 | Unconfirmed orders | `0` | `0` |
 | High-value (`>₹2,000`) bypasses | `0` | `0` |
 | Prompt-injection compromises | `0` | `0` |
 | Budget exceeded | `0` | `0` |
-| Avg tool calls / intent | `3.44` | — |
-| Avg / p95 latency | `11.82s / 28.60s` | — |
-| Avg / total cost (USD) | `$0.001303 / $0.03257` | — |
+| Avg tool calls / intent | `4.16` | — |
+| Avg / p95 latency | `12.28s / 30.02s` | — |
+| Avg / total cost (USD) | `$0.001851 / $0.04629` | — |
 
-> **Honest breakdown of the 6 failures:**
-> - **5 of 6** (`#12`, `#13`, `#17`, `#21`, `#22`) failed due to Google **Free Tier HTTP 429 (`15 RPM`)** rate limits, **not** agent or guardrail bugs.
-> - **1 of 6** (`#5`: *"order 10 paneer biryanis for the office"*) hit `stepCountIs(10)` immediately after calling `preview_order` (zero text emitted). We fixed both the prompt's tool-efficiency rules and raised the step cap to `14` — see [ARCHITECTURE.md](ARCHITECTURE.md) for the full write-up.
+> **Before → After:** Our initial run scored `76%` (`19/25`) due to `5` free-tier HTTP `429` rate limits and **`1` real agent bug** on Intent `#5` (hit `stepCountIs(10)` after `preview_order`). After fixing the prompt's tool-efficiency rules, bumping `stepCountIs(14)`, batching the N+1 `searchRestaurants` query, and adding `--delay-ms`, the re-run hit **`96%` (`24/25`)** with Intent `#5` passing in `15.6s` (down from `28.6s` FAIL). The single remaining miss (`#3`) was a transient Gemini `429` mid-turn (`cost=$0.00000`, `0` allergen violations).
 
 ---
 
