@@ -1,17 +1,12 @@
-import { config } from "dotenv";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import { getEnv } from "../config/env.js";
 import * as schema from "./schema.js";
 
-config();
-
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) {
-  throw new Error("DATABASE_URL is not set in environment.");
-}
+const env = getEnv();
 
 export const pool = new pg.Pool({
-  connectionString,
+  connectionString: env.DATABASE_URL,
   max: 10,
 });
 

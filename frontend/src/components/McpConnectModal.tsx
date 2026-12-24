@@ -206,7 +206,9 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
           {/* Quick curl */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs font-medium text-slate-700">
-              <span>Quick Test (`tools/list`)</span>
+              <span>
+                Quick Test (<code className="font-mono">tools/list</code>)
+              </span>
               <button
                 type="button"
                 onClick={() => void copy("curl", curlSnippet)}

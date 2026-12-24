@@ -136,3 +136,5 @@ Source: [`evals/reports/latest.md`](evals/reports/latest.md) / [`evals/reports/l
 - **Backend + MCP (`/api/*`, `/mcp`):** Deploy `backend/` as a persistent Node service on Render / Railway / Fly.io (`npm run build && npm start`), with `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GENIE_MODEL`, and `MCP_SERVER_URL` set to the deployed public URL.
 - **Frontend:** Deploy `frontend/` on Vercel with `NEXT_PUBLIC_API_URL` pointing to the deployed backend URL.
 - **Database:** Hosted on Neon PostgreSQL.
+  - Optional cleanup for old demo/eval users:
+    `DELETE FROM users WHERE is_eval_user = true AND created_at < NOW() - INTERVAL '1 day';`

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   cartItems,
@@ -360,7 +360,52 @@ export async function listUserOrders(user: PublicUser) {
     .where(eq(orders.userId, user.id))
     .orderBy(desc(orders.placedAt));
 
-  return Promise.all(rows.map(formatOrderDetail));
+  if (rows.length === 0) return [];
+
+  const syncedRows = await Promise.all(rows.map(syncOrderStatus));
+  const restaurantIds = [...new Set(syncedRows.map((o) => o.restaurantId))];
+  const orderIds = syncedRows.map((o) => o.id);
+
+  const [restRows, itemRows] = await Promise.all([
+    db.select().from(restaurants).where(inArray(restaurants.id, restaurantIds)),
+    db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds)),
+  ]);
+
+  const restMap = new Map(restRows.map((r) => [r.id, r]));
+  const itemsByOrder = new Map<string, (typeof itemRows)[number][]>();
+  for (const item of itemRows) {
+    const list = itemsByOrder.get(item.orderId);
+    if (list) list.push(item);
+    else itemsByOrder.set(item.orderId, [item]);
+  }
+
+  return syncedRows.map((synced) => {
+    const restaurant = restMap.get(synced.restaurantId);
+    const items = itemsByOrder.get(synced.id) ?? [];
+    return {
+      order_id: synced.id,
+      status: synced.status,
+      timeline: ORDER_TIMELINE,
+      cancellable: isCancellableStatus(synced.status),
+      restaurant: restaurant
+        ? { id: restaurant.id, name: restaurant.name, city: restaurant.city }
+        : { id: synced.restaurantId, name: synced.restaurantId, city: "" },
+      items: items.map((i) => ({
+        dish_id: i.dishId,
+        name: i.dishName,
+        unit_price: i.unitPrice,
+        quantity: i.quantity,
+        line_total: i.unitPrice * i.quantity,
+      })),
+      total_amount: synced.totalAmount,
+      eta_minutes: synced.etaMinutes,
+      delivery_address: synced.deliveryAddress,
+      placed_at: synced.placedAt.toISOString(),
+      updated_at: synced.updatedAt.toISOString(),
+      cancelled_at: synced.cancelledAt ? synced.cancelledAt.toISOString() : null,
+      delivered_at: synced.deliveredAt ? synced.deliveredAt.toISOString() : null,
+    };
+  });
 }
 
 export async function trackOrder(user: PublicUser, orderId: string) {
