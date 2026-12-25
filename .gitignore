@@ -27,6 +27,7 @@ next-env.d.ts
 # Testing & coverage
 coverage/
 .vitest/
+spec.md
 
 # Logs & debug
 logs/

@@ -1,3 +1,7 @@
+<p align="left">
+  <img src="frontend/src/app/icon.svg" alt="Twiggy Genie Logo" width="64" height="64" />
+</p>
+
 # Twiggy Genie
 
 Order food safely from **any AI assistant over MCP**, or through **Genie**, Twiggy's own streaming web agent built on the exact same MCP server.

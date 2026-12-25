@@ -10,7 +10,6 @@ import {
   Package,
   Plug,
   ShieldAlert,
-  Sparkles,
   User,
   Wallet,
 } from "lucide-react";
@@ -59,9 +58,13 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
             href="/chat"
             className="flex items-center gap-2 font-semibold text-slate-900 shrink-0"
           >
-            <span className="h-8 w-8 rounded-lg bg-orange-600 text-white flex items-center justify-center shadow-sm">
-              <Sparkles className="h-4 w-4" />
-            </span>
+            <img
+              src="/logo.svg"
+              alt="Twiggy Genie"
+              width={32}
+              height={32}
+              className="h-8 w-8 rounded-lg shadow-sm"
+            />
             <span className="tracking-tight">Twiggy Genie</span>
           </Link>
 

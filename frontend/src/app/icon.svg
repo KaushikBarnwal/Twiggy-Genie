@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Twiggy Genie">
+  <defs>
+    <!-- Primary Twiggy warm orange gradient -->
+    <linearGradient id="bg" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FB923C" />
+      <stop offset="48%" stop-color="#EA580C" />
+      <stop offset="100%" stop-color="#B91C1C" />
+    </linearGradient>
+
+    <!-- Subtle top glossy sheen -->
+    <radialGradient id="glow" cx="22" cy="14" r="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32" />
+      <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Crisp white cloche gradient for subtle 3D depth -->
+    <linearGradient id="dome" x1="18" y1="24" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FFE7D6" />
+    </linearGradient>
+
+    <!-- Golden-white Genie sparkle -->
+    <linearGradient id="spark" x1="40" y1="8" x2="56" y2="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF9C3" />
+      <stop offset="60%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#FDE68A" />
+    </linearGradient>
+
+    <!-- Inner shadow/edge polish -->
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#7C2D12" stop-opacity="0.3" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded squircle badge -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#glow)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" fill="none" stroke="url(#rim)" stroke-width="1.5" />
+
+  <!-- Subtle contact shadow beneath platter -->
+  <ellipse cx="30" cy="49.5" rx="18" ry="2.6" fill="#7C2D12" fill-opacity="0.32" />
+
+  <!-- Cloche top handle -->
+  <circle cx="30" cy="23.5" r="3.4" fill="url(#dome)" />
+
+  <!-- Serving cloche dome (bold silhouette for crisp 16x16 readability) -->
+  <path
+    d="M13 42.5C13 33.1 20.6 25.5 30 25.5C39.4 25.5 47 33.1 47 42.5V43.5H13V42.5Z"
+    fill="url(#dome)"
+  />
+
+  <!-- Curved glossy highlight arc on dome -->
+  <path
+    d="M19.2 38.6C20.3 33.6 24.4 29.9 29.3 29.4"
+    fill="none"
+    stroke="#FDBA74"
+    stroke-width="2.4"
+    stroke-linecap="round"
+    opacity="0.55"
+  />
+
+  <!-- Crisp platter tray -->
+  <rect x="9.5" y="43.5" width="41" height="5.2" rx="2.6" fill="#FFFFFF" />
+
+  <!-- Main Genie 4-point magic sparkle -->
+  <path
+    d="M47 9.5C47.75 15.25 49.75 17.25 55.5 18C49.75 18.75 47.75 20.75 47 26.5C46.25 20.75 44.25 18.75 38.5 18C44.25 17.25 46.25 15.25 47 9.5Z"
+    fill="url(#spark)"
+  />
+
+  <!-- Companion mini sparkle -->
+  <path
+    d="M36.5 12C36.9 14.3 37.7 15.1 40 15.5C37.7 15.9 36.9 16.7 36.5 19C36.1 16.7 35.3 15.9 33 15.5C35.3 15.1 36.1 14.3 36.5 12Z"
+    fill="#FEF9C3"
+    opacity="0.95"
+  />
+</svg>
