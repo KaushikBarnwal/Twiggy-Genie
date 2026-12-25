@@ -138,11 +138,11 @@ function makeLabeledPin(
   size = 34,
   pulse = false
 ): HTMLDivElement {
+  // Wrapper is exactly dot-sized so MapLibre's anchor:"center" locks the dot dead-center on the road!
   const wrap = document.createElement("div");
-  wrap.style.display = "flex";
-  wrap.style.flexDirection = "column";
-  wrap.style.alignItems = "center";
-  wrap.style.gap = "3px";
+  wrap.style.position = "relative";
+  wrap.style.width = `${size}px`;
+  wrap.style.height = `${size}px`;
   wrap.style.pointerEvents = "none";
 
   const dot = document.createElement("div");
@@ -164,6 +164,10 @@ function makeLabeledPin(
 
   const tag = document.createElement("div");
   tag.textContent = label;
+  tag.style.position = "absolute";
+  tag.style.top = "calc(100% + 4px)";
+  tag.style.left = "50%";
+  tag.style.transform = "translateX(-50%)";
   tag.style.background = "rgba(15,23,42,0.88)";
   tag.style.color = "#ffffff";
   tag.style.fontSize = "10px";
@@ -224,7 +228,9 @@ function upsertRouteLayers(
   ) => {
     const existing = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
     if (existing) {
-      existing.setData(data);
+      if (id !== "route-full") {
+        existing.setData(data);
+      }
       return false;
     }
     map.addSource(id, { type: "geojson", data });
@@ -403,14 +409,14 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
 
     const restMarker = new maplibregl.Marker({
       element: makeLabeledPin("🍽️", "Restaurant", "#ea580c", 34),
-      anchor: "bottom",
+      anchor: "center",
     })
       .setLngLat(restPoint)
       .addTo(map);
 
     const homeMarker = new maplibregl.Marker({
       element: makeLabeledPin("🏠", "You", "#0f172a", 34),
-      anchor: "bottom",
+      anchor: "center",
     })
       .setLngLat(userPoint)
       .addTo(map);
@@ -418,13 +424,14 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
 
     const riderMarker = new maplibregl.Marker({
       element: makeLabeledPin("🛵", "Rider", "#16a34a", 36, true),
-      anchor: "bottom",
+      anchor: "center",
     })
       .setLngLat(restPoint)
       .addTo(map);
     riderMarkerRef.current = riderMarker;
 
     const drawCurrentRoute = () => {
+      if (mapRef.current !== map) return;
       styleReadyRef.current = true;
       if (routeRef.current.length >= 2) {
         upsertRouteLayers(
