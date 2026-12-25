@@ -29,6 +29,7 @@ import {
   clearCartApi,
   clearToken,
   getCartApi,
+  getOrderApi,
   getProfileApi,
   getToken,
   listOrdersApi,
@@ -191,6 +192,7 @@ export default function ChatPage() {
     setCancellingOrderId(orderId);
     try {
       const res = await cancelOrderApi(orderId);
+      subscriptionsRef.current.get(orderId)?.();
       setActiveOrders((prev) => ({ ...prev, [orderId]: res.order }));
       setLatestActiveOrder((curr) =>
         curr?.order_id === orderId ? null : curr
@@ -217,7 +219,22 @@ export default function ChatPage() {
 
   const trackOrderLive = useCallback((orderId: string) => {
     if (subscriptionsRef.current.has(orderId)) return;
-    const unsubscribe = subscribeOrderStream(orderId, (updated) => {
+
+    let closed = false;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let unsubSse: (() => void) | null = null;
+
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
+      if (pollTimer) clearInterval(pollTimer);
+      unsubSse?.();
+      window.removeEventListener("focus", fetchOnce);
+      document.removeEventListener("visibilitychange", onVisible);
+      subscriptionsRef.current.delete(orderId);
+    };
+
+    const applyUpdate = (updated: OrderDetail) => {
       setActiveOrders((prev) => ({ ...prev, [orderId]: updated }));
       if (updated.status !== "DELIVERED" && updated.status !== "CANCELLED") {
         setLatestActiveOrder(updated);
@@ -225,9 +242,30 @@ export default function ChatPage() {
         setLatestActiveOrder((curr) =>
           curr?.order_id === orderId ? null : curr
         );
+        cleanup();
       }
-    });
-    subscriptionsRef.current.set(orderId, unsubscribe);
+    };
+
+    const fetchOnce = () => {
+      if (closed) return;
+      void getOrderApi(orderId)
+        .then((res) => applyUpdate(res.order))
+        .catch(() => {
+          // ignore transient network glitches; next poll retries
+        });
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState === "visible") fetchOnce();
+    };
+
+    unsubSse = subscribeOrderStream(orderId, applyUpdate);
+    // Fallback poll ensures inline chat card & top banner never go stale if SSE drops or HMR reloads
+    pollTimer = setInterval(fetchOnce, 4000);
+    window.addEventListener("focus", fetchOnce);
+    document.addEventListener("visibilitychange", onVisible);
+
+    subscriptionsRef.current.set(orderId, cleanup);
   }, []);
 
   useEffect(() => {
@@ -467,11 +505,22 @@ export default function ChatPage() {
     try {
       const res = await previewOrderApi();
       setMessages((prev) => [
-        ...prev.map((m) => (m.preview ? { ...m, preview: undefined } : m)),
+        // Avoid piling up empty duplicate preview bubbles when user clicks Preview Order repeatedly
+        ...prev
+          .filter(
+            (m) =>
+              !(
+                m.preview &&
+                m.content ===
+                  "Here is your order preview. Please review and confirm to place it."
+              )
+          )
+          .map((m) => (m.preview ? { ...m, preview: undefined } : m)),
         {
           id: makeId(),
           role: "assistant",
-          content: "Here is your order preview. Please review and confirm to place it.",
+          content:
+            "Here is your order preview. Please review and confirm to place it.",
           preview: res.preview,
         },
       ]);
@@ -545,12 +594,12 @@ export default function ChatPage() {
   ];
 
   return (
-    <AppShell user={user}>
-      <div className="flex-1 flex min-h-0 h-[calc(100vh-3.5rem)] relative">
+    <AppShell user={user} lockHeight>
+      <div className="flex-1 flex min-h-0 h-full overflow-hidden relative">
         {/* Main Chat Pane */}
-        <section className="flex-1 flex flex-col min-w-0">
+        <section className="flex-1 flex flex-col min-w-0 min-h-0 h-full overflow-hidden">
           {/* Compact chat toolbar: New conversation + Voice read-aloud toggle */}
-          <div className="px-4 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
+          <div className="shrink-0 px-4 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={handleNewConversation}
@@ -592,7 +641,7 @@ export default function ChatPage() {
           {latestActiveOrder && (
             <Link
               href={`/orders/${latestActiveOrder.order_id}`}
-              className="px-4 py-2 bg-orange-50 border-b border-orange-200 flex items-center justify-between text-xs text-orange-900 hover:bg-orange-100/70 transition"
+              className="shrink-0 px-4 py-2 bg-orange-50 border-b border-orange-200 flex items-center justify-between text-xs text-orange-900 hover:bg-orange-100/70 transition"
             >
               <span className="flex items-center gap-2 font-medium truncate">
                 <span className="h-2 w-2 rounded-full bg-orange-500 animate-pulse shrink-0" />
@@ -795,8 +844,8 @@ export default function ChatPage() {
             </div>
           )}
 
-          {/* Composer */}
-          <div className="border-t border-slate-200 bg-white p-3 sm:p-4 space-y-2">
+          {/* Composer (always pinned to viewport bottom) */}
+          <div className="shrink-0 border-t border-slate-200 bg-white p-3 sm:p-4 space-y-2">
             {messages.length > 0 && !streaming && (
               <div className="max-w-2xl mx-auto flex flex-wrap items-center gap-1.5">
                 {["Make it two", "Swap for something less spicy", "Show my cart", "Preview my order"].map(

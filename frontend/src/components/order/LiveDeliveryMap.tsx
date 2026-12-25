@@ -391,6 +391,8 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
     if (!containerRef.current || !restPoint || !userPoint) return;
 
     styleReadyRef.current = false;
+    // Point MapLibre's Web Worker to public/ so Next.js Turbopack never breaks GeoJSON line rendering
+    maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: buildRasterStyle(mode),
@@ -624,8 +626,8 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
           Simulated (not GPS)
         </div>
 
-        {/* Simple legend */}
-        <div className="absolute bottom-3 left-3 z-10 flex items-center gap-2 rounded-lg bg-white/92 backdrop-blur border border-slate-200 px-2.5 py-1 text-[10px] font-medium text-slate-700 shadow-sm">
+        {/* Simple legend (positioned above attribution bar to prevent overlap) */}
+        <div className="absolute bottom-10 left-3 z-10 flex items-center gap-2 rounded-lg bg-white/95 backdrop-blur border border-slate-200 px-2.5 py-1 text-[10px] font-medium text-slate-700 shadow-sm">
           <span>🍽️ Restaurant</span>
           <span className="text-slate-300">·</span>
           <span>🛵 Rider</span>

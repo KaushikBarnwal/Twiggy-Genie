@@ -20,6 +20,7 @@ import type { UserProfile } from "@/lib/types";
 
 interface AppShellProps {
   user: UserProfile;
+  lockHeight?: boolean;
   children: React.ReactNode;
 }
 
@@ -30,7 +31,7 @@ const DIET_BADGE_STYLES: Record<string, string> = {
   nonveg: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
-export function AppShell({ user, children }: AppShellProps) {
+export function AppShell({ user, lockHeight, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mcpOpen, setMcpOpen] = useState(false);
@@ -47,8 +48,12 @@ export function AppShell({ user, children }: AppShellProps) {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
-      <header className="sticky top-0 z-30 h-14 border-b border-slate-200 bg-white/95 backdrop-blur px-4 flex items-center justify-between gap-3">
+    <div
+      className={`flex flex-col bg-slate-50 ${
+        lockHeight ? "h-dvh overflow-hidden" : "min-h-screen"
+      }`}
+    >
+      <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur px-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/chat"
@@ -127,7 +132,13 @@ export function AppShell({ user, children }: AppShellProps) {
 
       <McpConnectModal open={mcpOpen} onClose={() => setMcpOpen(false)} />
 
-      <main className="flex-1 flex flex-col min-h-0">{children}</main>
+      <main
+        className={`flex-1 flex flex-col min-h-0 ${
+          lockHeight ? "overflow-hidden" : ""
+        }`}
+      >
+        {children}
+      </main>
     </div>
   );
 }
