@@ -53,13 +53,31 @@ function OrderDetailContent() {
 
     let unsubscribe: (() => void) | undefined;
 
-    void Promise.all([getProfileApi(), getOrderApi(orderId)])
-      .then(([profileRes, orderRes]) => {
-        setUser(profileRes.user);
-        setOrder(orderRes.order);
+    void Promise.allSettled([getProfileApi(), getOrderApi(orderId)]).then(
+      ([profileRes, orderRes]) => {
+        if (profileRes.status === "rejected") {
+          clearToken();
+          router.replace("/login");
+          return;
+        }
+        setUser(profileRes.value.user);
+
+        if (orderRes.status === "rejected") {
+          const err = orderRes.reason;
+          if (err instanceof ApiError && err.status === 401) {
+            clearToken();
+            router.replace("/login");
+          } else {
+            setNotFound(true);
+          }
+          return;
+        }
+
+        const loadedOrder = orderRes.value.order;
+        setOrder(loadedOrder);
         if (
-          orderRes.order.status !== "DELIVERED" &&
-          orderRes.order.status !== "CANCELLED"
+          loadedOrder.status !== "DELIVERED" &&
+          loadedOrder.status !== "CANCELLED"
         ) {
           setLiveConnected(true);
           unsubscribe = subscribeOrderStream(
@@ -76,18 +94,8 @@ function OrderDetailContent() {
             () => setLiveConnected(false)
           );
         }
-      })
-      .catch((err) => {
-        if (err instanceof ApiError && err.status === 401) {
-          clearToken();
-          router.replace("/login");
-        } else {
-          void getProfileApi()
-            .then((r) => setUser(r.user))
-            .catch(() => router.replace("/login"));
-          setNotFound(true);
-        }
-      });
+      }
+    );
 
     return () => {
       unsubscribe?.();

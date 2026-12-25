@@ -124,6 +124,50 @@ function makePinEl(emoji: string, bg: string, size = 34): HTMLDivElement {
   return el;
 }
 
+function upsertRouteLayer(
+  map: maplibregl.Map,
+  routeCoords: LngLat[],
+  status: OrderDetail["status"]
+): void {
+  if (routeCoords.length < 2) return;
+  const lineColor = status === "CANCELLED" ? "#94a3b8" : "#ea580c";
+  const geojson: GeoJSON.Feature<GeoJSON.LineString> = {
+    type: "Feature",
+    properties: {},
+    geometry: {
+      type: "LineString",
+      coordinates: routeCoords,
+    },
+  };
+
+  const existing = map.getSource("delivery-route") as
+    | maplibregl.GeoJSONSource
+    | undefined;
+  if (existing) {
+    existing.setData(geojson);
+    if (map.getLayer("delivery-route-line")) {
+      map.setPaintProperty("delivery-route-line", "line-color", lineColor);
+    }
+    return;
+  }
+
+  map.addSource("delivery-route", { type: "geojson", data: geojson });
+  map.addLayer({
+    id: "delivery-route-casing",
+    type: "line",
+    source: "delivery-route",
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": "#ffffff", "line-width": 7, "line-opacity": 0.9 },
+  });
+  map.addLayer({
+    id: "delivery-route-line",
+    type: "line",
+    source: "delivery-route",
+    layout: { "line-join": "round", "line-cap": "round" },
+    paint: { "line-color": lineColor, "line-width": 4 },
+  });
+}
+
 export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -138,26 +182,27 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
     computeProgress(order.status, order.placed_at)
   );
 
-  const restPoint = useMemo<LngLat | null>(() => {
-    if (
-      typeof order.restaurant.lng === "number" &&
-      typeof order.restaurant.lat === "number"
-    ) {
-      return [order.restaurant.lng, order.restaurant.lat];
-    }
-    return null;
-  }, [order.restaurant.lat, order.restaurant.lng]);
+  const restLat = order.restaurant.lat;
+  const restLng = order.restaurant.lng;
+  const userLat = order.delivery_location?.lat;
+  const userLng = order.delivery_location?.lng;
 
-  const userPoint = useMemo<LngLat | null>(() => {
-    if (
-      order.delivery_location &&
-      typeof order.delivery_location.lng === "number" &&
-      typeof order.delivery_location.lat === "number"
-    ) {
-      return [order.delivery_location.lng, order.delivery_location.lat];
-    }
-    return null;
-  }, [order.delivery_location]);
+  // Depend on primitive numbers so SSE object updates never tear down the WebGL map or re-fetch OSRM
+  const restPoint = useMemo<LngLat | null>(
+    () =>
+      typeof restLng === "number" && typeof restLat === "number"
+        ? [restLng, restLat]
+        : null,
+    [restLng, restLat]
+  );
+
+  const userPoint = useMemo<LngLat | null>(
+    () =>
+      typeof userLng === "number" && typeof userLat === "number"
+        ? [userLng, userLat]
+        : null,
+    [userLng, userLat]
+  );
 
   // Fetch real road polyline from free OSRM API (with straight-line fallback)
   useEffect(() => {
@@ -262,52 +307,26 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restPoint, userPoint]);
 
-  // Swap raster basemap style cleanly & re-draw route
+  // Draw or update route line whenever routeCoords or order.status changes
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || routeCoords.length < 2) return;
 
-    const addRouteLayer = () => {
-      if (routeCoords.length < 2) return;
-      const geojson: GeoJSON.Feature<GeoJSON.LineString> = {
-        type: "Feature",
-        properties: {},
-        geometry: {
-          type: "LineString",
-          coordinates: routeCoords,
-        },
-      };
-
-      const existing = map.getSource("delivery-route") as maplibregl.GeoJSONSource | undefined;
-      if (existing) {
-        existing.setData(geojson);
-      } else {
-        map.addSource("delivery-route", { type: "geojson", data: geojson });
-        map.addLayer({
-          id: "delivery-route-casing",
-          type: "line",
-          source: "delivery-route",
-          layout: { "line-join": "round", "line-cap": "round" },
-          paint: { "line-color": "#ffffff", "line-width": 7, "line-opacity": 0.9 },
-        });
-        map.addLayer({
-          id: "delivery-route-line",
-          type: "line",
-          source: "delivery-route",
-          layout: { "line-join": "round", "line-cap": "round" },
-          paint: {
-            "line-color": order.status === "CANCELLED" ? "#94a3b8" : "#ea580c",
-            "line-width": 4,
-          },
-        });
+    const apply = () => {
+      if (mapRef.current === map) {
+        upsertRouteLayer(map, routeCoords, order.status);
       }
     };
 
     if (map.isStyleLoaded()) {
-      addRouteLayer();
-    } else {
-      map.once("load", addRouteLayer);
+      apply();
+      return;
     }
+
+    map.once("style.load", apply);
+    return () => {
+      map.off("style.load", apply);
+    };
   }, [routeCoords, order.status]);
 
   // Move rider marker along road polyline
@@ -335,34 +354,13 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
     setMode(next);
     const map = mapRef.current;
     if (!map) return;
+    const latestCoords = routeCoords;
+    const latestStatus = order.status;
     map.setStyle(buildRasterStyle(next));
     map.once("style.load", () => {
-      if (routeCoords.length < 2) return;
-      map.addSource("delivery-route", {
-        type: "geojson",
-        data: {
-          type: "Feature",
-          properties: {},
-          geometry: { type: "LineString", coordinates: routeCoords },
-        },
-      });
-      map.addLayer({
-        id: "delivery-route-casing",
-        type: "line",
-        source: "delivery-route",
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": "#ffffff", "line-width": 7, "line-opacity": 0.9 },
-      });
-      map.addLayer({
-        id: "delivery-route-line",
-        type: "line",
-        source: "delivery-route",
-        layout: { "line-join": "round", "line-cap": "round" },
-        paint: {
-          "line-color": order.status === "CANCELLED" ? "#94a3b8" : "#ea580c",
-          "line-width": 4,
-        },
-      });
+      if (mapRef.current === map) {
+        upsertRouteLayer(map, latestCoords, latestStatus);
+      }
     });
   };
 

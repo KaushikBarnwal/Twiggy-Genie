@@ -128,6 +128,9 @@ describe("auth routes & order SSE stream integration", () => {
     const firstChunk = new TextDecoder().decode(value);
     expect(firstChunk).toContain(`"order_id":"${order.order_id}"`);
     expect(firstChunk).toContain(`"status":"PLACED"`);
+    expect(firstChunk).toContain(`"delivery_location"`);
+    expect(firstChunk).toContain(`"lat":`);
+    expect(firstChunk).toContain(`"lng":`);
     controller.abort();
   }, 25000);
 });
