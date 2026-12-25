@@ -33,7 +33,16 @@ const orderDetailSchema = z.object({
     id: z.string(),
     name: z.string(),
     city: z.string(),
+    lat: z.number().optional(),
+    lng: z.number().optional(),
   }),
+  delivery_location: z
+    .object({
+      lat: z.number(),
+      lng: z.number(),
+    })
+    .nullable()
+    .optional(),
   items: z.array(orderItemSchema),
   total_amount: z.number(),
   eta_minutes: z.number(),

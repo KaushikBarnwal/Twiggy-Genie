@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircle2, Circle, XCircle } from "lucide-react";
+import Link from "next/link";
+import { CheckCircle2, Circle, MapPin, XCircle } from "lucide-react";
 import type { OrderDetail, OrderStatus } from "@/lib/types";
 
 const LABELS: Record<OrderStatus, string> = {
@@ -95,6 +96,16 @@ export function OrderStatusStepper({ order, compact }: OrderStatusStepperProps) 
             : ""}
           .
         </p>
+      )}
+      {compact && (
+        <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-end gap-3 text-[11px] font-semibold">
+          <Link
+            href={`/orders/${order.order_id}`}
+            className="inline-flex items-center gap-1 text-orange-600 hover:underline"
+          >
+            <MapPin className="h-3 w-3" /> Track on live map →
+          </Link>
+        </div>
       )}
     </div>
   );

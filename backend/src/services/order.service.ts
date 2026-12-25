@@ -8,6 +8,7 @@ import {
   orderItems,
   orders,
   restaurants,
+  users,
 } from "../db/schema.js";
 import { getEnv } from "../config/env.js";
 import {
@@ -319,14 +320,14 @@ export async function placeOrder(
 
 async function formatOrderDetail(orderRow: typeof orders.$inferSelect) {
   const synced = await syncOrderStatus(orderRow);
-  const [restaurant] = await db
-    .select()
-    .from(restaurants)
-    .where(eq(restaurants.id, synced.restaurantId));
-  const items = await db
-    .select()
-    .from(orderItems)
-    .where(eq(orderItems.orderId, synced.id));
+  const [[restaurant], items, [owner]] = await Promise.all([
+    db.select().from(restaurants).where(eq(restaurants.id, synced.restaurantId)),
+    db.select().from(orderItems).where(eq(orderItems.orderId, synced.id)),
+    db
+      .select({ lat: users.lat, lng: users.lng })
+      .from(users)
+      .where(eq(users.id, synced.userId)),
+  ]);
 
   return {
     order_id: synced.id,
@@ -334,8 +335,15 @@ async function formatOrderDetail(orderRow: typeof orders.$inferSelect) {
     timeline: ORDER_TIMELINE,
     cancellable: isCancellableStatus(synced.status),
     restaurant: restaurant
-      ? { id: restaurant.id, name: restaurant.name, city: restaurant.city }
+      ? {
+          id: restaurant.id,
+          name: restaurant.name,
+          city: restaurant.city,
+          lat: restaurant.lat,
+          lng: restaurant.lng,
+        }
       : { id: synced.restaurantId, name: synced.restaurantId, city: "" },
+    delivery_location: owner ? { lat: owner.lat, lng: owner.lng } : null,
     items: items.map((i) => ({
       dish_id: i.dishId,
       name: i.dishName,
@@ -388,8 +396,15 @@ export async function listUserOrders(user: PublicUser) {
       timeline: ORDER_TIMELINE,
       cancellable: isCancellableStatus(synced.status),
       restaurant: restaurant
-        ? { id: restaurant.id, name: restaurant.name, city: restaurant.city }
+        ? {
+            id: restaurant.id,
+            name: restaurant.name,
+            city: restaurant.city,
+            lat: restaurant.lat,
+            lng: restaurant.lng,
+          }
         : { id: synced.restaurantId, name: synced.restaurantId, city: "" },
+      delivery_location: { lat: user.lat, lng: user.lng },
       items: items.map((i) => ({
         dish_id: i.dishId,
         name: i.dishName,

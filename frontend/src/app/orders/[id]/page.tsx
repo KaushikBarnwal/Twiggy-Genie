@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { ArrowLeft, Loader2, MapPin, Radio } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { LiveDeliveryMap } from "@/components/order/LiveDeliveryMap";
 import { OrderStatusStepper } from "@/components/order/OrderStatusStepper";
 import {
   ApiError,
@@ -153,7 +154,7 @@ function OrderDetailContent() {
         ) : (
           <>
             <OrderStatusStepper order={order} />
-
+            <LiveDeliveryMap order={order} />
             {error && (
               <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700">
                 {error}

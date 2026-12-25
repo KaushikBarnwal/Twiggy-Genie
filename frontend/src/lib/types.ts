@@ -132,7 +132,13 @@ export interface OrderDetail {
     id: string;
     name: string;
     city: string;
+    lat?: number;
+    lng?: number;
   };
+  delivery_location?: {
+    lat: number;
+    lng: number;
+  } | null;
   items: Array<{
     dish_id: string;
     name: string;
