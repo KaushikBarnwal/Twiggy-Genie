@@ -14,6 +14,9 @@ import type { OrderPreview } from "@/lib/types";
 interface ConfirmOrderCardProps {
   preview: OrderPreview;
   cartHash: string | null;
+  userDiet?: string;
+  userAllergens?: string[];
+  userBudget?: number;
   onConfirm: (confirmationId: string, acknowledgeHighValue: boolean) => Promise<void>;
   onRefreshPreview: () => Promise<void>;
   onDismiss?: () => void;
@@ -22,6 +25,9 @@ interface ConfirmOrderCardProps {
 export function ConfirmOrderCard({
   preview,
   cartHash,
+  userDiet,
+  userAllergens,
+  userBudget,
   onConfirm,
   onRefreshPreview,
   onDismiss,
@@ -123,17 +129,81 @@ export function ConfirmOrderCard({
           <span className="truncate">{preview.delivery_address}</span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] text-emerald-700 font-medium">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          Diet & allergen guardrails verified on server
-        </div>
-
-        {preview.budget_warning && !preview.requires_high_value_ack && (
-          <div className="flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-xs text-amber-800">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-            ₹{preview.over_budget_by} above your default budget.
+        {/* 4-Check Server Guardrail Verification Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 rounded-xl bg-slate-50 border border-slate-200/80 p-2.5 text-[11px]">
+          <div className="flex items-start gap-1.5">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <span className="font-semibold text-slate-800 capitalize">
+                Diet: {userDiet ?? "Verified"}
+              </span>
+              <span className="text-slate-500 block leading-tight">
+                Every dish fits
+              </span>
+            </div>
           </div>
-        )}
+
+          <div className="flex items-start gap-1.5">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+            <div className="min-w-0">
+              <span className="font-semibold text-slate-800">
+                Allergens:{" "}
+                {userAllergens && userAllergens.length > 0
+                  ? `no ${userAllergens.join(", ")}`
+                  : "none blocked"}
+              </span>
+              <span className="text-slate-500 block leading-tight">
+                Verified in code
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-1.5">
+            {preview.budget_warning ? (
+              <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+            )}
+            <div className="min-w-0">
+              <span
+                className={`font-semibold ${
+                  preview.budget_warning ? "text-amber-800" : "text-slate-800"
+                }`}
+              >
+                Budget: {userBudget ? `₹${userBudget}` : "Check"}
+              </span>
+              <span className="text-slate-500 block leading-tight">
+                {preview.budget_warning
+                  ? `₹${preview.over_budget_by} over default`
+                  : `Total ₹${preview.total_amount} fits`}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-1.5">
+            {preview.restaurant?.is_open === false ? (
+              <AlertTriangle className="h-3.5 w-3.5 text-red-600 shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+            )}
+            <div className="min-w-0">
+              <span
+                className={`font-semibold ${
+                  preview.restaurant?.is_open === false
+                    ? "text-red-700"
+                    : "text-slate-800"
+                }`}
+              >
+                Restaurant & dishes
+              </span>
+              <span className="text-slate-500 block leading-tight">
+                {preview.restaurant?.is_open === false
+                  ? "Currently closed"
+                  : "Open and available"}
+              </span>
+            </div>
+          </div>
+        </div>
 
         {preview.requires_high_value_ack && !invalid && (
           <div className="rounded-xl border border-amber-300 bg-amber-100/70 p-2.5 space-y-2">

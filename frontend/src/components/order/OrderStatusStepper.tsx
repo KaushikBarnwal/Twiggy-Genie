@@ -16,11 +16,21 @@ const LABELS: Record<OrderStatus, string> = {
 interface OrderStatusStepperProps {
   order: OrderDetail;
   compact?: boolean;
+  onCancel?: (orderId: string) => Promise<void>;
+  cancelling?: boolean;
 }
 
-export function OrderStatusStepper({ order, compact }: OrderStatusStepperProps) {
+export function OrderStatusStepper({
+  order,
+  compact,
+  onCancel,
+  cancelling,
+}: OrderStatusStepperProps) {
   const isCancelled = order.status === "CANCELLED";
   const currentIdx = order.timeline.indexOf(order.status);
+  const arrivalTime = new Date(
+    new Date(order.placed_at).getTime() + order.eta_minutes * 60_000
+  ).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 
   return (
     <div
@@ -98,13 +108,32 @@ export function OrderStatusStepper({ order, compact }: OrderStatusStepperProps) 
         </p>
       )}
       {compact && (
-        <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-end gap-3 text-[11px] font-semibold">
-          <Link
-            href={`/orders/${order.order_id}`}
-            className="inline-flex items-center gap-1 text-orange-600 hover:underline"
-          >
-            <MapPin className="h-3 w-3" /> Track on live map →
-          </Link>
+        <div className="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span className="text-slate-500">
+            {isCancelled
+              ? "Order cancelled"
+              : order.status === "DELIVERED"
+              ? "Delivered"
+              : `Arriving around ${arrivalTime}`}
+          </span>
+          <div className="flex items-center gap-3 font-semibold">
+            {order.cancellable && onCancel && (
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => void onCancel(order.order_id)}
+                className="text-red-600 hover:underline disabled:opacity-50 cursor-pointer"
+              >
+                {cancelling ? "Cancelling..." : "Cancel order"}
+              </button>
+            )}
+            <Link
+              href={`/orders/${order.order_id}`}
+              className="inline-flex items-center gap-1 text-orange-600 hover:underline"
+            >
+              <MapPin className="h-3 w-3" /> Track on live map →
+            </Link>
+          </div>
         </div>
       )}
     </div>

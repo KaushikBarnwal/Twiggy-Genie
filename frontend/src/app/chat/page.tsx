@@ -6,10 +6,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Loader2,
+  Mic,
+  MicOff,
+  Plus,
   Send,
   ShoppingBag,
   Sparkles,
   Square,
+  Volume2,
+  VolumeX,
   Zap,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -20,6 +25,7 @@ import { ToolCallTrace } from "@/components/chat/ToolCallTrace";
 import { OrderStatusStepper } from "@/components/order/OrderStatusStepper";
 import {
   ApiError,
+  cancelOrderApi,
   clearCartApi,
   clearToken,
   getCartApi,
@@ -41,6 +47,24 @@ import type {
   UserProfile,
 } from "@/lib/types";
 
+interface BrowserSpeechRecognition {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  start: () => void;
+  stop: () => void;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+}
+
+function stripMarkdownForSpeech(text: string): string {
+  return text
+    .replace(/[*_`#>|~]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function makeId(): string {
   return typeof crypto !== "undefined" && crypto.randomUUID
     ? crypto.randomUUID()
@@ -59,10 +83,126 @@ export default function ChatPage() {
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [activeOrders, setActiveOrders] = useState<Record<string, OrderDetail>>({});
   const [latestActiveOrder, setLatestActiveOrder] = useState<OrderDetail | null>(null);
+  const [listening, setListening] = useState(false);
+  const [voiceSupported, setVoiceSupported] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const subscriptionsRef = useRef<Map<string, () => void>>(new Map());
+  const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const autoSpeakRef = useRef(false);
+  const speakingMsgIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    autoSpeakRef.current = autoSpeak;
+  }, [autoSpeak]);
+
+  useEffect(() => {
+    speakingMsgIdRef.current = speakingMsgId;
+  }, [speakingMsgId]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const w = window as unknown as Record<string, unknown>;
+    setVoiceSupported(
+      Boolean(w.SpeechRecognition || w.webkitSpeechRecognition)
+    );
+    return () => {
+      recognitionRef.current?.stop();
+      if (typeof window.speechSynthesis !== "undefined") {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  const speakText = useCallback((msgId: string, rawText: string) => {
+    if (typeof window === "undefined" || !window.speechSynthesis) return;
+    if (speakingMsgIdRef.current === msgId) {
+      window.speechSynthesis.cancel();
+      setSpeakingMsgId(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const cleaned = stripMarkdownForSpeech(rawText);
+    if (!cleaned) return;
+    const utterance = new SpeechSynthesisUtterance(cleaned);
+    utterance.lang = "en-IN";
+    utterance.onend = () =>
+      setSpeakingMsgId((curr) => (curr === msgId ? null : curr));
+    utterance.onerror = () => setSpeakingMsgId(null);
+    setSpeakingMsgId(msgId);
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  const toggleVoiceInput = () => {
+    if (typeof window === "undefined") return;
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    const w = window as unknown as {
+      SpeechRecognition?: new () => BrowserSpeechRecognition;
+      webkitSpeechRecognition?: new () => BrowserSpeechRecognition;
+    };
+    const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (!Ctor) return;
+
+    const rec = new Ctor();
+    rec.lang = "en-IN";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (ev) => {
+      const transcript = ev.results?.[0]?.[0]?.transcript?.trim();
+      if (transcript) {
+        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    recognitionRef.current = rec;
+    try {
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+      setErrorBanner("Could not start microphone. Please allow mic permission.");
+    }
+  };
+
+  const handleNewConversation = () => {
+    abortRef.current?.abort();
+    recognitionRef.current?.stop();
+    if (typeof window !== "undefined" && window.speechSynthesis) {
+      window.speechSynthesis.cancel();
+    }
+    setStreaming(false);
+    setListening(false);
+    setSpeakingMsgId(null);
+    setErrorBanner(null);
+    setMessages([]);
+  };
+
+  const handleCancelInlineOrder = async (orderId: string) => {
+    if (cancellingOrderId === orderId) return;
+    setCancellingOrderId(orderId);
+    try {
+      const res = await cancelOrderApi(orderId);
+      setActiveOrders((prev) => ({ ...prev, [orderId]: res.order }));
+      setLatestActiveOrder((curr) =>
+        curr?.order_id === orderId ? null : curr
+      );
+    } catch (err) {
+      setErrorBanner(
+        err instanceof Error ? err.message : "Could not cancel order."
+      );
+    } finally {
+      setCancellingOrderId((curr) => (curr === orderId ? null : curr));
+    }
+  };
 
   const refreshCart = useCallback(async () => {
     try {
@@ -274,6 +414,9 @@ export default function ChatPage() {
                   : m
               )
             );
+            if (autoSpeakRef.current && event.text) {
+              speakText(assistantId, event.text);
+            }
             void refreshCart();
           } else if (event.type === "error") {
             setErrorBanner(event.message);
@@ -406,6 +549,46 @@ export default function ChatPage() {
       <div className="flex-1 flex min-h-0 h-[calc(100vh-3.5rem)] relative">
         {/* Main Chat Pane */}
         <section className="flex-1 flex flex-col min-w-0">
+          {/* Compact chat toolbar: New conversation + Voice read-aloud toggle */}
+          <div className="px-4 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handleNewConversation}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5 text-orange-600" />
+              New conversation
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setAutoSpeak((prev) => {
+                  if (prev && typeof window !== "undefined" && window.speechSynthesis) {
+                    window.speechSynthesis.cancel();
+                    setSpeakingMsgId(null);
+                  }
+                  return !prev;
+                });
+              }}
+              title={autoSpeak ? "Mute auto read-aloud" : "Enable auto read-aloud"}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                autoSpeak
+                  ? "border-orange-300 bg-orange-50 text-orange-700"
+                  : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"
+              }`}
+            >
+              {autoSpeak ? (
+                <Volume2 className="h-3.5 w-3.5" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {autoSpeak ? "Voice reply on" : "Voice reply off"}
+              </span>
+            </button>
+          </div>
+
           {latestActiveOrder && (
             <Link
               href={`/orders/${latestActiveOrder.order_id}`}
@@ -508,6 +691,20 @@ export default function ChatPage() {
                         <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 mb-0.5">
                           <Sparkles className="h-3 w-3 text-orange-600" />
                           Genie
+                          {msg.content && (
+                            <button
+                              type="button"
+                              onClick={() => speakText(msg.id, msg.content)}
+                              title={speakingMsgId === msg.id ? "Stop speaking" : "Read aloud"}
+                              className="p-0.5 rounded text-slate-400 hover:text-orange-600 transition cursor-pointer"
+                            >
+                              {speakingMsgId === msg.id ? (
+                                <VolumeX className="h-3.5 w-3.5 text-orange-600" />
+                              ) : (
+                                <Volume2 className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
                           {msg.metrics && (
                             <span className="font-mono font-normal text-slate-400 inline-flex items-center gap-1 ml-1">
                               <Zap className="h-2.5 w-2.5" />
@@ -539,6 +736,9 @@ export default function ChatPage() {
                           <ConfirmOrderCard
                             preview={msg.preview}
                             cartHash={cart?.cart_hash ?? null}
+                            userDiet={user.diet}
+                            userAllergens={user.allergens}
+                            userBudget={user.defaultBudget}
                             onConfirm={handleConfirmCard}
                             onRefreshPreview={handlePreviewButton}
                             onDismiss={() =>
@@ -556,6 +756,8 @@ export default function ChatPage() {
                             <OrderStatusStepper
                               order={activeOrders[msg.orderId]!}
                               compact
+                              cancelling={cancellingOrderId === msg.orderId}
+                              onCancel={handleCancelInlineOrder}
                             />
                           ) : (
                             <Link
@@ -622,9 +824,31 @@ export default function ChatPage() {
                 type="text"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask Genie... e.g. 'make it two' or 'swap for something less spicy'"
+                placeholder={
+                  listening
+                    ? "Listening... speak your order"
+                    : "Ask Genie... e.g. 'make it two' or 'swap for something less spicy'"
+                }
                 className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm focus:bg-white focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
               />
+              {voiceSupported && !streaming && (
+                <button
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  title={listening ? "Stop listening" : "Voice order (en-IN)"}
+                  className={`shrink-0 h-10 w-10 rounded-xl flex items-center justify-center transition cursor-pointer ${
+                    listening
+                      ? "bg-red-600 text-white animate-pulse"
+                      : "border border-slate-300 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-orange-600"
+                  }`}
+                >
+                  {listening ? (
+                    <MicOff className="h-4 w-4" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
+                </button>
+              )}
               {streaming ? (
                 <button
                   type="button"
