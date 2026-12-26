@@ -118,19 +118,6 @@ function splitRouteByProgress(
   return { position: coords[coords.length - 1]!, traveled: coords, remaining: [] };
 }
 
-function computeProgress(
-  status: OrderDetail["status"],
-  placedAtIso: string
-): number {
-  if (status === "DELIVERED") return 1;
-  if (status === "OUT_FOR_DELIVERY") {
-    // Matches backend simulator.service.ts window: 90s -> 150s
-    const elapsedSec = (Date.now() - new Date(placedAtIso).getTime()) / 1000;
-    return Math.min(0.98, Math.max(0.05, (elapsedSec - 90) / 60));
-  }
-  return 0;
-}
-
 function makeLabeledPin(
   icon: string,
   label: string,
@@ -295,9 +282,22 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
   const [routeCoords, setRouteCoords] = useState<LngLat[]>([]);
   const [roadDistanceKm, setRoadDistanceKm] = useState<number | null>(null);
   const [isRoadRoute, setIsRoadRoute] = useState(false);
-  const [progress, setProgress] = useState(() =>
-    computeProgress(order.status, order.placed_at)
-  );
+  const [nowMs, setNowMs] = useState<number | null>(null);
+
+  const progress =
+    order.status === "DELIVERED"
+      ? 1
+      : order.status === "OUT_FOR_DELIVERY"
+      ? nowMs === null
+        ? 0.05
+        : Math.min(
+            0.98,
+            Math.max(
+              0.05,
+              ((nowMs - new Date(order.placed_at).getTime()) / 1000 - 90) / 60
+            )
+          )
+      : 0;
 
   const restLat = order.restaurant.lat;
   const restLng = order.restaurant.lng;
@@ -337,9 +337,10 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
     const fallbackDist = Math.round(haversineKm(restPoint, userPoint) * 10) / 10;
 
     let cancelled = false;
+    const controller = new AbortController();
     const url = `https://router.project-osrm.org/route/v1/driving/${restPoint[0]},${restPoint[1]};${userPoint[0]},${userPoint[1]}?overview=full&geometries=geojson`;
 
-    fetch(url)
+    fetch(url, { signal: controller.signal })
       .then((res) =>
         res.ok ? res.json() : Promise.reject(new Error("OSRM unavailable"))
       )
@@ -372,19 +373,19 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [restPoint, userPoint]);
 
   // Advance simulated rider progress smoothly while OUT_FOR_DELIVERY
   useEffect(() => {
-    setProgress(computeProgress(order.status, order.placed_at));
     if (order.status !== "OUT_FOR_DELIVERY") return;
 
     const timer = setInterval(() => {
-      setProgress(computeProgress(order.status, order.placed_at));
+      setNowMs(Date.now());
     }, 500);
     return () => clearInterval(timer);
-  }, [order.status, order.placed_at]);
+  }, [order.status]);
 
   // Initialize MapLibre GL map once per coordinate pair
   useEffect(() => {
@@ -629,8 +630,12 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
         {/* Simple legend (positioned above attribution bar to prevent overlap) */}
         <div className="absolute bottom-10 left-3 z-10 flex items-center gap-2 rounded-lg bg-white/95 backdrop-blur border border-slate-200 px-2.5 py-1 text-[10px] font-medium text-slate-700 shadow-sm">
           <span>🍽️ Restaurant</span>
-          <span className="text-slate-300">·</span>
-          <span>🛵 Rider</span>
+          {order.status === "OUT_FOR_DELIVERY" && (
+            <>
+              <span className="text-slate-300">·</span>
+              <span>🛵 Rider</span>
+            </>
+          )}
           <span className="text-slate-300">·</span>
           <span>{order.status === "DELIVERED" ? "✓ Delivered" : "🏠 You"}</span>
         </div>
@@ -644,7 +649,7 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
         </div>
 
         <div className="flex items-center gap-4 text-xs">
-          {distanceLeftKm !== null && (
+          {distanceLeftKm !== null && order.status !== "CANCELLED" && (
             <div>
               <span className="text-slate-500">Distance left: </span>
               <span className="font-mono font-semibold text-slate-900">
@@ -662,6 +667,8 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
             <span className="font-mono font-semibold text-slate-900">
               {order.status === "DELIVERED"
                 ? "Arrived"
+                : order.status === "CANCELLED"
+                ? "Cancelled"
                 : `~${order.eta_minutes} min`}
             </span>
           </div>

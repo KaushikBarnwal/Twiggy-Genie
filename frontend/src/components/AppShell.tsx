@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
 import {
   LogOut,
   MapPin,
@@ -23,11 +27,18 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const DIET_BADGE_STYLES: Record<string, string> = {
-  veg: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  jain: "bg-green-50 text-green-800 border-green-300",
-  eggetarian: "bg-amber-50 text-amber-800 border-amber-200",
-  nonveg: "bg-rose-50 text-rose-700 border-rose-200",
+const DIET_LABELS: Record<string, string> = {
+  veg: "Vegetarian",
+  jain: "Jain",
+  eggetarian: "Eggetarian",
+  nonveg: "Non-Veg",
+};
+
+const DIET_BADGE_VARIANT: Record<string, "green" | "orange" | "red" | "gray"> = {
+  veg: "green",
+  jain: "green",
+  eggetarian: "orange",
+  nonveg: "red",
 };
 
 export function AppShell({ user, lockHeight, children }: AppShellProps) {
@@ -53,10 +64,10 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
       }`}
     >
       <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur px-4 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+        <HStack gap={3} vAlign="center" className="min-w-0">
           <Link
             href="/chat"
-            className="flex items-center gap-2 font-semibold text-slate-900 shrink-0"
+            className="flex items-center gap-2 shrink-0 no-underline"
           >
             <img
               src="/logo.svg"
@@ -65,32 +76,35 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
               height={32}
               className="h-8 w-8 rounded-lg shadow-sm"
             />
-            <span className="tracking-tight">Twiggy Genie</span>
+            <Text size="sm" weight="semibold" color="primary">
+              Twiggy Genie
+            </Text>
           </Link>
 
-          <div className="hidden lg:flex items-center gap-1.5 text-xs ml-2">
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-              <MapPin className="h-3 w-3 text-orange-600" />
-              {user.city}
-            </span>
-            <span
-              className={`inline-flex items-center px-2 py-1 rounded-full border font-medium capitalize ${
-                DIET_BADGE_STYLES[user.diet] ?? DIET_BADGE_STYLES.veg
-              }`}
-            >
-              {user.diet}
-            </span>
+          <div className="hidden lg:flex items-center gap-1.5 ml-1">
+            <Badge
+              variant="gray"
+              icon={<MapPin className="h-3 w-3" />}
+              label={user.city}
+            />
+            <Badge
+              variant={DIET_BADGE_VARIANT[user.diet] ?? "green"}
+              label={DIET_LABELS[user.diet] ?? user.diet}
+            />
             {user.allergens.length > 0 && (
-              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 font-medium">
-                <ShieldAlert className="h-3 w-3" />
-                No {user.allergens.join(", ")}
-              </span>
+              <Badge
+                variant="red"
+                icon={<ShieldAlert className="h-3 w-3" />}
+                label={`No ${user.allergens.join(", ")}`}
+              />
             )}
-            <span className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-              <Wallet className="h-3 w-3 text-slate-500" />₹{user.defaultBudget}
-            </span>
+            <Badge
+              variant="gray"
+              icon={<Wallet className="h-3 w-3" />}
+              label={`₹${user.defaultBudget}`}
+            />
           </div>
-        </div>
+        </HStack>
 
         <nav className="flex items-center gap-1">
           {navItems.map(({ href, label, icon: Icon }) => {
@@ -101,6 +115,8 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
               <Link
                 key={href}
                 href={href}
+                aria-label={label}
+                title={label}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition ${
                   active
                     ? "bg-orange-50 text-orange-700"
@@ -112,24 +128,23 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
               </Link>
             );
           })}
-          <button
-            type="button"
+          <Button
+            label="Connect AI"
+            variant="secondary"
+            size="sm"
+            icon={<Plug className="h-3.5 w-3.5" />}
+            tooltip="Connect another AI assistant"
             onClick={() => setMcpOpen(true)}
-            title="Connect another AI assistant"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 transition cursor-pointer ml-1"
-          >
-            <Plug className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline text-xs font-semibold">Connect AI</span>
-          </button>
-          <button
-            type="button"
+          />
+          <Button
+            label="Log out"
+            variant="ghost"
+            size="sm"
+            isIconOnly
+            icon={<LogOut className="h-4 w-4" />}
+            tooltip="Log out"
             onClick={handleLogout}
-            title="Log out"
-            className="ml-1 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition cursor-pointer"
-          >
-            <LogOut className="h-4 w-4" />
-            <span className="hidden md:inline">Logout</span>
-          </button>
+          />
         </nav>
       </header>
 

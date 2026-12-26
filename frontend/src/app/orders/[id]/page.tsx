@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { ArrowLeft, Loader2, MapPin, Radio } from "lucide-react";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
+import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { StatusDot } from "@astryxdesign/core/StatusDot";
+import { Heading, Text } from "@astryxdesign/core/Text";
+import { ArrowLeft, Loader2, MapPin } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { LiveDeliveryMap } from "@/components/order/LiveDeliveryMap";
 import { OrderStatusStepper } from "@/components/order/OrderStatusStepper";
@@ -38,6 +44,7 @@ function OrderDetailContent() {
   const orderId = params?.id;
 
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -51,13 +58,47 @@ function OrderDetailContent() {
     }
     if (!orderId) return;
 
+    let closed = false;
     let unsubscribe: (() => void) | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+
+    const startPollingFallback = () => {
+      if (closed || pollTimer) return;
+      pollTimer = setInterval(() => {
+        void getOrderApi(orderId)
+          .then((res) => {
+            if (closed) return;
+            setOrder(res.order);
+            if (
+              res.order.status === "DELIVERED" ||
+              res.order.status === "CANCELLED"
+            ) {
+              setLiveConnected(false);
+              if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = undefined;
+              }
+            } else {
+              setLiveConnected(true);
+            }
+          })
+          .catch(() => {
+            // keep retrying on transient blips
+          });
+      }, 5000);
+    };
 
     void Promise.allSettled([getProfileApi(), getOrderApi(orderId)]).then(
       ([profileRes, orderRes]) => {
+        if (closed) return;
         if (profileRes.status === "rejected") {
-          clearToken();
-          router.replace("/login");
+          const err = profileRes.reason;
+          if (err instanceof ApiError && err.status === 401) {
+            clearToken();
+            router.replace("/login");
+          } else {
+            setLoadError("Unable to load this order right now. Please try again.");
+          }
           return;
         }
         setUser(profileRes.value.user);
@@ -83,22 +124,34 @@ function OrderDetailContent() {
           unsubscribe = subscribeOrderStream(
             orderId,
             (updated) => {
+              if (closed) return;
               setOrder(updated);
               if (
                 updated.status === "DELIVERED" ||
                 updated.status === "CANCELLED"
               ) {
                 setLiveConnected(false);
+                if (pollTimer) {
+                  clearInterval(pollTimer);
+                  pollTimer = undefined;
+                }
               }
             },
-            () => setLiveConnected(false)
+            () => {
+              if (closed) return;
+              setLiveConnected(false);
+              startPollingFallback();
+            }
           );
+          startPollingFallback();
         }
       }
     );
 
     return () => {
+      closed = true;
       unsubscribe?.();
+      if (pollTimer) clearInterval(pollTimer);
     };
   }, [orderId, router]);
 
@@ -120,6 +173,21 @@ function OrderDetailContent() {
   };
 
   if (!user) {
+    if (loadError) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 px-4 text-center">
+          <Text size="sm" color="secondary">
+            {loadError}
+          </Text>
+          <Button
+            label="Try again"
+            variant="primary"
+            size="sm"
+            onClick={() => window.location.reload()}
+          />
+        </div>
+      );
+    }
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <Loader2 className="h-5 w-5 animate-spin text-orange-600" />
@@ -129,85 +197,104 @@ function OrderDetailContent() {
 
   return (
     <AppShell user={user}>
-      <div className="max-w-2xl w-full mx-auto p-4 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/orders"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4" /> Back to orders
-          </Link>
-          {liveConnected && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
-              <Radio className="h-3 w-3 animate-pulse" /> Live
-            </span>
-          )}
-        </div>
-
-        {notFound ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center space-y-2">
-            <h1 className="text-lg font-bold text-slate-900">Order not found</h1>
-            <p className="text-xs text-slate-500">
-              This order does not exist or belongs to another account.
-            </p>
-            <Link
+      <div className="max-w-2xl w-full mx-auto p-4 sm:p-6">
+        <VStack gap={4}>
+          <HStack hAlign="between" vAlign="center">
+            <Button
+              label="Back to orders"
+              variant="ghost"
+              size="sm"
               href="/orders"
-              className="inline-block mt-2 rounded-xl bg-orange-600 px-4 py-2 text-xs font-semibold text-white"
-            >
-              Go to Orders
-            </Link>
-          </div>
-        ) : !order ? (
-          <div className="h-48 rounded-2xl bg-slate-200/70 animate-pulse" />
-        ) : (
-          <>
-            <OrderStatusStepper order={order} />
-            <LiveDeliveryMap order={order} />
-            {error && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700">
-                {error}
-              </div>
+              as={Link}
+              icon={<ArrowLeft className="h-4 w-4" />}
+            />
+            {liveConnected && (
+              <HStack gap={1.5} vAlign="center">
+                <StatusDot variant="success" isPulsing label="Live updates" />
+                <Text size="xsm" weight="medium" color="primary">
+                  Live
+                </Text>
+              </HStack>
             )}
+          </HStack>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 shadow-sm">
-              <h2 className="text-sm font-semibold text-slate-900">Receipt</h2>
-              <ul className="space-y-1.5 text-xs text-slate-700 border-b border-slate-100 pb-3">
-                {order.items.map((item) => (
-                  <li
-                    key={item.dish_id}
-                    className="flex items-center justify-between"
-                  >
-                    <span>
-                      <span className="font-semibold">{item.quantity}×</span>{" "}
-                      {item.name}
-                    </span>
-                    <span className="font-mono">₹{item.line_total}</span>
-                  </li>
-                ))}
-              </ul>
-              <div className="flex items-center justify-between text-sm font-bold text-slate-900">
-                <span>Total</span>
-                <span className="font-mono">₹{order.total_amount}</span>
-              </div>
-              <div className="flex items-center gap-1.5 text-xs text-slate-500 pt-1">
-                <MapPin className="h-3.5 w-3.5 text-orange-600 shrink-0" />
-                {order.delivery_address}
-              </div>
-
-              {order.cancellable && (
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  disabled={cancelling}
-                  className="mt-2 w-full inline-flex items-center justify-center gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50 transition cursor-pointer"
-                >
-                  {cancelling && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Cancel Order
-                </button>
+          {notFound ? (
+            <Card padding={10} elevation="none">
+              <VStack gap={2} hAlign="center" className="text-center">
+                <Heading level={1}>Order not found</Heading>
+                <Text type="supporting" color="secondary">
+                  This order does not exist or belongs to another account.
+                </Text>
+                <Button
+                  label="Go to Orders"
+                  variant="primary"
+                  size="sm"
+                  href="/orders"
+                  as={Link}
+                />
+              </VStack>
+            </Card>
+          ) : !order ? (
+            <div className="h-48 rounded-2xl bg-slate-200/70 animate-pulse" />
+          ) : (
+            <>
+              <OrderStatusStepper order={order} />
+              <LiveDeliveryMap order={order} />
+              {error && (
+                <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700">
+                  {error}
+                </div>
               )}
-            </div>
-          </>
-        )}
+
+              <Card padding={5} elevation="low">
+                <VStack gap={3}>
+                  <Heading level={2}>Receipt</Heading>
+                  <ul className="space-y-1.5 text-xs text-slate-700">
+                    {order.items.map((item) => (
+                      <li
+                        key={item.dish_id}
+                        className="flex items-center justify-between"
+                      >
+                        <span>
+                          <span className="font-semibold">{item.quantity}×</span>{" "}
+                          {item.name}
+                        </span>
+                        <Text size="xsm" hasTabularNumbers>
+                          ₹{item.line_total}
+                        </Text>
+                      </li>
+                    ))}
+                  </ul>
+                  <Divider />
+                  <HStack hAlign="between" vAlign="center">
+                    <Text size="sm" weight="bold">
+                      Total
+                    </Text>
+                    <Text size="sm" weight="bold" hasTabularNumbers>
+                      ₹{order.total_amount}
+                    </Text>
+                  </HStack>
+                  <HStack gap={1.5} vAlign="center">
+                    <MapPin className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+                    <Text size="xsm" color="secondary">
+                      {order.delivery_address}
+                    </Text>
+                  </HStack>
+
+                  {order.cancellable && (
+                    <Button
+                      label="Cancel Order"
+                      variant="destructive"
+                      width="100%"
+                      isLoading={cancelling}
+                      onClick={() => void handleCancel()}
+                    />
+                  )}
+                </VStack>
+              </Card>
+            </>
+          )}
+        </VStack>
       </div>
     </AppShell>
   );

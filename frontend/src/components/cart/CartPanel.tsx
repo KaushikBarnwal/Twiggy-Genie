@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   AlertTriangle,
   Clock,
@@ -36,11 +37,22 @@ export function CartPanel({
   onPreview,
   onCloseMobile,
 }: CartPanelProps) {
+  const [busyDishId, setBusyDishId] = useState<string | null>(null);
   const isEmpty = !cart || cart.items.length === 0;
   const pct = Math.min(
     100,
     cart ? Math.round((cart.total_amount / Math.max(userBudget, 1)) * 100) : 0
   );
+
+  const handleQty = async (dishId: string, nextQty: number) => {
+    if (busyDishId !== null) return;
+    setBusyDishId(dishId);
+    try {
+      await onUpdateQty(dishId, nextQty);
+    } finally {
+      setBusyDishId(null);
+    }
+  };
 
   return (
     <div className="h-full flex flex-col bg-white border-l border-slate-200">
@@ -69,6 +81,7 @@ export function CartPanel({
             <button
               type="button"
               onClick={onCloseMobile}
+              aria-label="Close cart"
               className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 lg:hidden cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -146,8 +159,9 @@ export function CartPanel({
                 <div className="flex items-center gap-1 border border-slate-200 rounded-lg bg-slate-50 shrink-0">
                   <button
                     type="button"
-                    onClick={() => onUpdateQty(item.dish_id, item.quantity - 1)}
-                    className="p-1 text-slate-600 hover:text-orange-600 cursor-pointer"
+                    disabled={busyDishId !== null}
+                    onClick={() => void handleQty(item.dish_id, item.quantity - 1)}
+                    className="p-1 text-slate-600 hover:text-orange-600 disabled:opacity-40 cursor-pointer"
                     aria-label={`Decrease quantity of ${item.name}`}
                   >
                     <Minus className="h-3 w-3" />
@@ -157,8 +171,9 @@ export function CartPanel({
                   </span>
                   <button
                     type="button"
-                    onClick={() => onUpdateQty(item.dish_id, item.quantity + 1)}
-                    className="p-1 text-slate-600 hover:text-orange-600 cursor-pointer"
+                    disabled={busyDishId !== null}
+                    onClick={() => void handleQty(item.dish_id, item.quantity + 1)}
+                    className="p-1 text-slate-600 hover:text-orange-600 disabled:opacity-40 cursor-pointer"
                     aria-label={`Increase quantity of ${item.name}`}
                   >
                     <Plus className="h-3 w-3" />

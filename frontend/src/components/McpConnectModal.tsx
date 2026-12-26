@@ -83,6 +83,9 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="mcp-modal-title"
         className="w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
@@ -92,7 +95,7 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
               <Plug className="h-4 w-4" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 id="mcp-modal-title" className="text-sm font-bold text-slate-900">
                 Connect an AI Assistant
               </h2>
               <p className="text-[11px] text-slate-500">

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowRight,
   Loader2,
@@ -84,9 +84,20 @@ function makeId(): string {
     : `${Date.now()}-${Math.random()}`;
 }
 
+function subscribeNoop() {
+  return () => {};
+}
+
+function getVoiceSupportedSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  const w = window as unknown as Record<string, unknown>;
+  return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
+}
+
 export default function ChatPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [cart, setCart] = useState<CartView | null>(null);
   const [cartLoading, setCartLoading] = useState(true);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -97,7 +108,11 @@ export default function ChatPage() {
   const [activeOrders, setActiveOrders] = useState<Record<string, OrderDetail>>({});
   const [latestActiveOrder, setLatestActiveOrder] = useState<OrderDetail | null>(null);
   const [listening, setListening] = useState(false);
-  const [voiceSupported, setVoiceSupported] = useState(false);
+  const voiceSupported = useSyncExternalStore(
+    subscribeNoop,
+    getVoiceSupportedSnapshot,
+    () => false
+  );
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(null);
@@ -118,14 +133,9 @@ export default function ChatPage() {
   }, [speakingMsgId]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const w = window as unknown as Record<string, unknown>;
-    setVoiceSupported(
-      Boolean(w.SpeechRecognition || w.webkitSpeechRecognition)
-    );
     return () => {
       recognitionRef.current?.stop();
-      if (typeof window.speechSynthesis !== "undefined") {
+      if (typeof window !== "undefined" && typeof window.speechSynthesis !== "undefined") {
         window.speechSynthesis.cancel();
       }
     };
@@ -303,7 +313,9 @@ export default function ChatPage() {
           clearToken();
           router.replace("/login");
         } else {
-          setErrorBanner("Unable to reach Twiggy right now. Please try again shortly.");
+          setLoadError(
+            "Unable to reach Twiggy right now. Please try again shortly."
+          );
         }
       })
       .finally(() => setCartLoading(false));
@@ -452,6 +464,7 @@ export default function ChatPage() {
               event.ok &&
               (event.name === "add_to_cart" ||
                 event.name === "place_order" ||
+                event.name === "preview_order" ||
                 event.name === "view_cart")
             ) {
               void refreshCart();
@@ -464,6 +477,11 @@ export default function ChatPage() {
                   : m
               )
             );
+            if (!event.text.trim()) {
+              setErrorBanner(
+                "Genie finished without a reply. Please try sending your message again."
+              );
+            }
             if (autoSpeakRef.current && event.text) {
               speakText(assistantId, event.text);
             }
@@ -564,6 +582,20 @@ export default function ChatPage() {
   };
 
   if (!user) {
+    if (loadError) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 px-4 text-center">
+          <p className="text-sm text-slate-700">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="rounded-lg bg-orange-600 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-700 cursor-pointer"
+          >
+            Try again
+          </button>
+        </div>
+      );
+    }
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <Loader2 className="h-5 w-5 animate-spin text-orange-600" />
@@ -950,8 +982,14 @@ export default function ChatPage() {
 
         {/* Mobile Cart Drawer */}
         {mobileCartOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden flex justify-end bg-black/40">
-            <div className="w-full max-w-sm h-full bg-white shadow-xl">
+          <div
+            className="fixed inset-0 z-40 lg:hidden flex justify-end bg-black/40"
+            onClick={() => setMobileCartOpen(false)}
+          >
+            <div
+              className="w-full max-w-sm h-full bg-white shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
               <CartPanel
                 cart={cart}
                 userBudget={user.defaultBudget}

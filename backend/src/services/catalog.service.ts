@@ -103,7 +103,10 @@ export async function searchRestaurants(
     });
 
     if (
-      (filters.maxPrice !== undefined || filters.diet !== undefined) &&
+      (filters.maxPrice !== undefined ||
+        filters.diet !== undefined ||
+        targetDiet !== "nonveg" ||
+        user.allergens.length > 0) &&
       safeDishes.length === 0
     ) {
       continue;
@@ -124,7 +127,7 @@ export async function searchRestaurants(
     const minDishPrice =
       safeDishes.length > 0
         ? Math.min(...safeDishes.map((d) => d.price))
-        : rDishes.length > 0
+        : targetDiet === "nonveg" && user.allergens.length === 0 && rDishes.length > 0
         ? Math.min(...rDishes.map((d) => d.price))
         : null;
 

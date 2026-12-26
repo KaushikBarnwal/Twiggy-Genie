@@ -64,6 +64,7 @@ export function registerOrderTools(server: McpServer, user: PublicUser): void {
       outputSchema: {
         ok: z.literal(true),
         confirmation_id: z.string(),
+        cart_hash: z.string(),
         expires_at: z.string(),
         ttl_seconds: z.number(),
         restaurant: z

@@ -80,7 +80,9 @@ router.get("/:id/stream", async (req, res, next) => {
     res.flushHeaders?.();
 
     const send = (data: unknown) => {
-      res.write(`data: ${JSON.stringify(data)}\n\n`);
+      if (!res.writableEnded && !res.destroyed) {
+        res.write(`data: ${JSON.stringify(data)}\n\n`);
+      }
     };
 
     send(initial);
@@ -91,24 +93,36 @@ router.get("/:id/stream", async (req, res, next) => {
     }
 
     let lastStatus: string = initial.status;
+    let closed = false;
     const timer = setInterval(async () => {
+      if (closed || res.writableEnded || res.destroyed) {
+        clearInterval(timer);
+        return;
+      }
       try {
         const latest = await trackOrder(user, orderId);
+        if (closed || res.writableEnded || res.destroyed) {
+          clearInterval(timer);
+          return;
+        }
         if (latest.status !== lastStatus) {
           lastStatus = latest.status;
           send(latest);
         }
         if (latest.status === "DELIVERED" || latest.status === "CANCELLED") {
+          closed = true;
           clearInterval(timer);
           res.end();
         }
       } catch {
+        closed = true;
         clearInterval(timer);
-        res.end();
+        if (!res.writableEnded) res.end();
       }
     }, 3000);
 
     res.on("close", () => {
+      closed = true;
       clearInterval(timer);
     });
   } catch (err) {

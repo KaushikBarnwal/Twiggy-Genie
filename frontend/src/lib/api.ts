@@ -234,26 +234,35 @@ export async function streamChatApi(
   const decoder = new TextDecoder();
   let buffer = "";
 
+  const processChunk = (chunk: string) => {
+    const line = chunk
+      .replace(/\r/g, "")
+      .split("\n")
+      .find((l) => l.startsWith("data: "));
+    if (!line) return;
+    const jsonStr = line.slice(6).trim();
+    if (!jsonStr) return;
+    try {
+      onEvent(JSON.parse(jsonStr) as ChatStreamEvent);
+    } catch {
+      // Ignore malformed SSE fragments
+    }
+  };
+
   while (true) {
     const { value, done } = await reader.read();
-    if (done) break;
+    if (done) {
+      buffer += decoder.decode();
+      if (buffer.trim()) processChunk(buffer);
+      break;
+    }
     buffer += decoder.decode(value, { stream: true });
 
-    const chunks = buffer.split("\n\n");
+    const chunks = buffer.split(/\r?\n\r?\n/);
     buffer = chunks.pop() ?? "";
 
     for (const chunk of chunks) {
-      const line = chunk
-        .split("\n")
-        .find((l) => l.startsWith("data: "));
-      if (!line) continue;
-      const jsonStr = line.slice(6).trim();
-      if (!jsonStr) continue;
-      try {
-        onEvent(JSON.parse(jsonStr) as ChatStreamEvent);
-      } catch {
-        // Ignore malformed SSE fragments
-      }
+      processChunk(chunk);
     }
   }
 }
@@ -284,20 +293,31 @@ export function subscribeOrderStream(
       const decoder = new TextDecoder();
       let buffer = "";
 
+      const processChunk = (chunk: string) => {
+        const line = chunk
+          .replace(/\r/g, "")
+          .split("\n")
+          .find((l) => l.startsWith("data: "));
+        if (!line) return;
+        try {
+          onOrder(JSON.parse(line.slice(6)) as OrderDetail);
+        } catch {
+          // ignore
+        }
+      };
+
       while (true) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done) {
+          buffer += decoder.decode();
+          if (buffer.trim()) processChunk(buffer);
+          break;
+        }
         buffer += decoder.decode(value, { stream: true });
-        const chunks = buffer.split("\n\n");
+        const chunks = buffer.split(/\r?\n\r?\n/);
         buffer = chunks.pop() ?? "";
         for (const chunk of chunks) {
-          const line = chunk.split("\n").find((l) => l.startsWith("data: "));
-          if (!line) continue;
-          try {
-            onOrder(JSON.parse(line.slice(6)) as OrderDetail);
-          } catch {
-            // ignore
-          }
+          processChunk(chunk);
         }
       }
     } catch {

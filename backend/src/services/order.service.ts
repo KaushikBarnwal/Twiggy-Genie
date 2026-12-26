@@ -92,6 +92,7 @@ export async function previewOrder(user: PublicUser) {
 
   return {
     confirmation_id: confirmation.id,
+    cart_hash: cart.cart_hash,
     expires_at: confirmation.expiresAt.toISOString(),
     ttl_seconds: env.CONFIRMATION_TTL_SECONDS,
     restaurant: cart.restaurant,

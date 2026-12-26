@@ -2,15 +2,21 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
+import { VStack } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
 import { Loader2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ProfileForm } from "@/components/ProfileForm";
-import { clearToken, getProfileApi, getToken } from "@/lib/api";
+import { ApiError, clearToken, getProfileApi, getToken } from "@/lib/api";
 import type { UserProfile } from "@/lib/types";
 
 export default function ProfilePage() {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!getToken()) {
@@ -19,13 +25,32 @@ export default function ProfilePage() {
     }
     void getProfileApi()
       .then((res) => setUser(res.user))
-      .catch(() => {
-        clearToken();
-        router.replace("/login");
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 401) {
+          clearToken();
+          router.replace("/login");
+        } else {
+          setLoadError("Unable to load your profile right now. Please try again.");
+        }
       });
   }, [router]);
 
   if (!user) {
+    if (loadError) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 px-4 text-center">
+          <Text size="sm" color="secondary">
+            {loadError}
+          </Text>
+          <Button
+            label="Try again"
+            variant="primary"
+            size="sm"
+            onClick={() => window.location.reload()}
+          />
+        </div>
+      );
+    }
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <Loader2 className="h-5 w-5 animate-spin text-orange-600" />
@@ -36,18 +61,23 @@ export default function ProfilePage() {
   return (
     <AppShell user={user}>
       <div className="max-w-xl w-full mx-auto p-4 sm:p-6">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">Your Profile</h1>
-            <p className="text-xs text-slate-500 mt-0.5">{user.email}</p>
-          </div>
-          <ProfileForm
-            initialUser={user}
-            submitLabel="Save Changes"
-            showCartWarning
-            onSaved={(updated) => setUser(updated)}
-          />
-        </div>
+        <Card padding={6} elevation="low">
+          <VStack gap={5}>
+            <VStack gap={0.5}>
+              <Heading level={1}>Your Profile</Heading>
+              <Text type="supporting" color="secondary">
+                {user.email}
+              </Text>
+            </VStack>
+            <Divider />
+            <ProfileForm
+              initialUser={user}
+              submitLabel="Save Changes"
+              showCartWarning
+              onSaved={(updated) => setUser(updated)}
+            />
+          </VStack>
+        </Card>
       </div>
     </AppShell>
   );

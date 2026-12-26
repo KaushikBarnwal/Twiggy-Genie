@@ -44,6 +44,14 @@ export function createApp() {
   // Remote MCP server (Streamable HTTP, per-user bearer auth)
   app.use("/mcp", mcpRouter);
 
+  app.use((req, res) => {
+    res.status(404).json({
+      ok: false,
+      code: "NOT_FOUND",
+      message: `Route ${req.method} ${req.path} not found.`,
+    });
+  });
+
   app.use(errorHandler);
 
   return app;

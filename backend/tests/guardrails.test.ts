@@ -23,6 +23,9 @@ describe("diet & allergen guardrails", () => {
       "shellfish",
       "tree_nut",
     ]);
+    expect(normalizeAllergens(["nuts"])).toEqual(["peanut", "tree_nut"]);
+    expect(findAllergenOverlap(["nuts"], ["peanut"])).toEqual(["peanut"]);
+    expect(findAllergenOverlap(["nuts"], ["tree_nut"])).toEqual(["tree_nut"]);
   });
 
   it("blocks allergen overlap case-insensitively", () => {

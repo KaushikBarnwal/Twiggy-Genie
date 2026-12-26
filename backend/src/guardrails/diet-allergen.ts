@@ -33,13 +33,30 @@ const ALLERGEN_ALIASES: Record<string, string> = {
   lobster: "shellfish",
 };
 
+const ALLERGEN_MULTI_ALIASES: Record<string, string[]> = {
+  nuts: ["peanut", "tree_nut"],
+  nut: ["peanut", "tree_nut"],
+  "nut allergy": ["peanut", "tree_nut"],
+};
+
 export function normalizeAllergen(input: string): string {
   const cleaned = input.trim().toLowerCase().replace(/\s+/g, " ");
   return ALLERGEN_ALIASES[cleaned] ?? cleaned;
 }
 
 export function normalizeAllergens(list: string[]): string[] {
-  return [...new Set(list.map(normalizeAllergen).filter(Boolean))];
+  const result: string[] = [];
+  for (const raw of list) {
+    const cleaned = raw.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!cleaned) continue;
+    const expanded = ALLERGEN_MULTI_ALIASES[cleaned];
+    if (expanded) {
+      result.push(...expanded);
+    } else {
+      result.push(ALLERGEN_ALIASES[cleaned] ?? cleaned);
+    }
+  }
+  return [...new Set(result)];
 }
 
 export function findAllergenOverlap(

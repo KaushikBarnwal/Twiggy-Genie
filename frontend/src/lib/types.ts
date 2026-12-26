@@ -109,6 +109,7 @@ export interface CartView {
 
 export interface OrderPreview {
   confirmation_id: string;
+  cart_hash?: string;
   expires_at: string;
   ttl_seconds: number;
   restaurant: CartView["restaurant"];

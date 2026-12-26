@@ -120,6 +120,14 @@ export async function runGenieTurn(params: RunGenieParams): Promise<{
           error_code: errorCode,
           output: part.output,
         });
+      } else if (part.type === "error") {
+        const message =
+          part.error instanceof Error
+            ? part.error.message
+            : typeof part.error === "string"
+            ? part.error
+            : "Genie model stream failed.";
+        throw new Error(message);
       }
     }
 

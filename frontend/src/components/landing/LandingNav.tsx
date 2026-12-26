@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
@@ -16,13 +16,19 @@ const NAV_LINKS = [
   { href: "#stack", label: "Stack" },
 ] as const;
 
-export function LandingNav() {
-  const [signedIn, setSignedIn] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
+function subscribeStorage(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener("storage", callback);
+  return () => window.removeEventListener("storage", callback);
+}
 
-  useEffect(() => {
-    setSignedIn(Boolean(getToken()));
-  }, []);
+export function LandingNav() {
+  const signedIn = useSyncExternalStore(
+    subscribeStorage,
+    () => Boolean(getToken()),
+    () => false
+  );
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const demoHref = signedIn ? "/chat" : "/login";
 

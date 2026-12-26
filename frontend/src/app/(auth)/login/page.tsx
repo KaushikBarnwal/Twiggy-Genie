@@ -3,6 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Divider } from "@astryxdesign/core/Divider";
+import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
 import { Loader2, Play, ShieldAlert } from "lucide-react";
 import {
   ApiError,
@@ -87,119 +93,123 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-orange-50/70 to-slate-50">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-        <div className="flex flex-col items-center text-center gap-2">
-          <img
-            src="/logo.svg"
-            alt="Twiggy Genie"
-            width={44}
-            height={44}
-            className="h-11 w-11 rounded-2xl shadow-sm"
-          />
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Log in to Twiggy Genie
-          </h1>
-          <p className="text-xs text-slate-500">
-            Your smart food ordering assistant — safe, fast, and personalized.
-          </p>
-        </div>
+      <Card width="100%" maxWidth={410} padding={6} elevation="med">
+        <VStack gap={5}>
+          <VStack gap={2} hAlign="center" className="text-center">
+            <Link href="/">
+              <img
+                src="/logo.svg"
+                alt="Twiggy Genie"
+                width={44}
+                height={44}
+                className="h-11 w-11 rounded-2xl shadow-sm"
+              />
+            </Link>
+            <Heading level={1} justify="center">
+              Log in to Twiggy Genie
+            </Heading>
+            <Text type="supporting" color="secondary" justify="center">
+              Your smart food ordering assistant — safe, fast, and personalized.
+            </Text>
+          </VStack>
 
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-            {error}
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-slate-700">Email</span>
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+              />
+            </label>
+
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-slate-700">Password</span>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+              />
+            </label>
+
+            <Button
+              label="Log in"
+              type="submit"
+              variant="primary"
+              width="100%"
+              isLoading={submitting}
+              isDisabled={demoLoadingId !== null}
+            />
+          </form>
+
+          <Divider label="or try instant demo" />
+
+          <VStack gap={2}>
+            {DEMO_PRESETS.map((preset) => {
+              const loading = demoLoadingId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={submitting || demoLoadingId !== null}
+                  onClick={() => void handleDemo(preset)}
+                  className="w-full flex items-center justify-between gap-2 rounded-xl border border-orange-200 bg-orange-50/60 px-3 py-2.5 text-left hover:border-orange-400 hover:bg-orange-50 disabled:opacity-60 transition cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                      {preset.profile.allergens.length > 0 && (
+                        <ShieldAlert className="h-3.5 w-3.5 text-red-500 shrink-0" />
+                      )}
+                      <span className="truncate">{preset.label}</span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5">
+                      {preset.sub}
+                    </div>
+                  </div>
+                  {loading ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-orange-600 shrink-0" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5 text-orange-600 shrink-0" />
+                  )}
+                </button>
+              );
+            })}
+            <Text size="2xs" color="secondary" justify="center" display="block">
+              Each demo starts fresh with its own preferences and cart.
+            </Text>
+          </VStack>
+
+          <HStack gap={1} hAlign="center" vAlign="center">
+            <Text size="2xs" color="secondary">
+              New to Twiggy Genie?
+            </Text>
+            <Link
+              href="/signup"
+              className="text-xs font-semibold text-orange-600 hover:underline"
+            >
+              Create an account
+            </Link>
+          </HStack>
+
+          <div className="flex justify-center">
+            <Badge variant="gray" label="No real payments · Demo mode" />
           </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-slate-700">Email</span>
-            <input
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-slate-700">Password</span>
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-            />
-          </label>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60 transition cursor-pointer"
-          >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            Log in
-          </button>
-        </form>
-
-        <div className="relative flex items-center py-0.5">
-          <div className="flex-grow border-t border-slate-200" />
-          <span className="mx-3 shrink text-[11px] font-medium uppercase tracking-wide text-slate-400">
-            or try instant demo
-          </span>
-          <div className="flex-grow border-t border-slate-200" />
-        </div>
-
-        <div className="space-y-2">
-          {DEMO_PRESETS.map((preset) => {
-            const loading = demoLoadingId === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                disabled={submitting || demoLoadingId !== null}
-                onClick={() => void handleDemo(preset)}
-                className="w-full flex items-center justify-between gap-2 rounded-xl border border-orange-200 bg-orange-50/60 px-3 py-2.5 text-left hover:border-orange-400 hover:bg-orange-50 disabled:opacity-60 transition cursor-pointer"
-              >
-                <div className="min-w-0">
-                  <div className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
-                    {preset.profile.allergens.length > 0 && (
-                      <ShieldAlert className="h-3.5 w-3.5 text-red-500 shrink-0" />
-                    )}
-                    <span className="truncate">{preset.label}</span>
-                  </div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    {preset.sub}
-                  </div>
-                </div>
-                {loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-orange-600 shrink-0" />
-                ) : (
-                  <Play className="h-3.5 w-3.5 text-orange-600 shrink-0" />
-                )}
-              </button>
-            );
-          })}
-          <p className="text-[11px] text-slate-400 text-center">
-            Each demo starts fresh with its own preferences and cart.
-          </p>
-        </div>
-
-        <p className="text-center text-xs text-slate-500">
-          New to Twiggy Genie?{" "}
-          <Link
-            href="/signup"
-            className="font-semibold text-orange-600 hover:underline"
-          >
-            Create an account
-          </Link>
-        </p>
-      </div>
+        </VStack>
+      </Card>
     </div>
   );
 }

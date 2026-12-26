@@ -1,43 +1,40 @@
+"use client";
+
 import Link from "next/link";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { HStack, VStack } from "@astryxdesign/core/Layout";
+import { Heading, Text } from "@astryxdesign/core/Text";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 px-4 text-center">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm space-y-5">
-        <img
-          src="/logo.svg"
-          alt="Twiggy Genie"
-          width={48}
-          height={48}
-          className="mx-auto h-12 w-12 rounded-2xl shadow-sm"
-        />
-        <div className="space-y-2">
-          <p className="font-mono text-xs font-semibold uppercase tracking-widest text-orange-600">
-            Error 404
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-950">
-            Page not found
-          </h1>
-          <p className="text-sm text-slate-600">
-            The page you&apos;re looking for doesn&apos;t exist or may have moved.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-          <Link
-            href="/"
-            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 hover:bg-slate-50 transition"
-          >
-            Back to Home
-          </Link>
-          <Link
-            href="/login"
-            className="rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 transition"
-          >
-            Try Demo
-          </Link>
-        </div>
-      </div>
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 px-4">
+      <Card maxWidth={420} width="100%" padding={8} elevation="med">
+        <VStack gap={5} hAlign="center" className="text-center">
+          <img
+            src="/logo.svg"
+            alt="Twiggy Genie"
+            width={48}
+            height={48}
+            className="h-12 w-12 rounded-2xl shadow-sm"
+          />
+          <VStack gap={2} hAlign="center">
+            <Badge variant="orange" label="Error 404" />
+            <Heading level={1} type="display-3" justify="center">
+              Page not found
+            </Heading>
+            <Text type="supporting" color="secondary" justify="center">
+              The page you&apos;re looking for doesn&apos;t exist or may have
+              moved.
+            </Text>
+          </VStack>
+          <HStack gap={3} wrap="wrap" hAlign="center">
+            <Button label="Back to Home" variant="secondary" href="/" as={Link} />
+            <Button label="Try Demo" variant="primary" href="/login" as={Link} />
+          </HStack>
+        </VStack>
+      </Card>
     </div>
   );
 }
