@@ -23,6 +23,15 @@ const STATUS_BADGE: Record<string, string> = {
   CANCELLED: "bg-red-50 text-red-700",
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  PLACED: "Placed",
+  ACCEPTED: "Accepted",
+  PREPARING: "Preparing",
+  OUT_FOR_DELIVERY: "Out for delivery",
+  DELIVERED: "Delivered",
+  CANCELLED: "Cancelled",
+};
+
 export default function OrdersPage() {
   const router = useRouter();
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -115,7 +124,7 @@ export default function OrdersPage() {
                         STATUS_BADGE[order.status] ?? "bg-slate-100 text-slate-700"
                       }`}
                     >
-                      {order.status}
+                      {STATUS_LABEL[order.status] ?? order.status}
                     </span>
                     <span className="font-mono text-sm font-semibold text-slate-900">
                       ₹{order.total_amount}

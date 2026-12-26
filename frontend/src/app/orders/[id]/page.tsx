@@ -139,7 +139,7 @@ function OrderDetailContent() {
           </Link>
           {liveConnected && (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
-              <Radio className="h-3 w-3 animate-pulse" /> Live SSE
+              <Radio className="h-3 w-3 animate-pulse" /> Live
             </span>
           )}
         </div>

@@ -7,15 +7,15 @@ import { getToken } from "@/lib/api";
 const API_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ?? "http://localhost:4000";
 
-const MCP_TOOLS = [
-  "search_restaurants",
-  "get_menu",
-  "add_to_cart",
-  "view_cart",
-  "preview_order",
-  "place_order",
-  "track_order",
-  "cancel_order",
+const ASSISTANT_ACTIONS = [
+  "Find restaurants",
+  "Browse menus",
+  "Add to cart",
+  "View cart",
+  "Preview order",
+  "Place order",
+  "Track order",
+  "Cancel order",
 ] as const;
 
 interface McpConnectModalProps {
@@ -93,10 +93,10 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
             </span>
             <div>
               <h2 className="text-sm font-bold text-slate-900">
-                Connect via MCP
+                Connect an AI Assistant
               </h2>
               <p className="text-[11px] text-slate-500">
-                Streamable HTTP · same tools & guardrails as Genie
+                Order from Cursor, Claude, or another assistant with the same safety checks
               </p>
             </div>
           </div>
@@ -114,7 +114,7 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
           {/* Endpoint */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs font-medium text-slate-700">
-              <span>MCP Endpoint</span>
+              <span>Assistant connection link</span>
               <button
                 type="button"
                 onClick={() => void copy("url", mcpUrl)}
@@ -139,7 +139,7 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
           {/* Bearer Token */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs font-medium text-slate-700">
-              <span>Your Bearer Token</span>
+              <span>Your private access key</span>
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -181,7 +181,7 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
           {/* Client JSON */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs font-medium text-slate-700">
-              <span>Cursor / MCP Client Config</span>
+              <span>Ready-to-paste setup (Cursor & compatible apps)</span>
               <button
                 type="button"
                 onClick={() => void copy("config", clientConfig)}
@@ -206,9 +206,7 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
           {/* Quick curl */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs font-medium text-slate-700">
-              <span>
-                Quick Test (<code className="font-mono">tools/list</code>)
-              </span>
+              <span>Quick connection check</span>
               <button
                 type="button"
                 onClick={() => void copy("curl", curlSnippet)}
@@ -220,7 +218,7 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
                   </>
                 ) : (
                   <>
-                    <Copy className="h-3 w-3" /> Copy cURL
+                    <Copy className="h-3 w-3" /> Copy command
                   </>
                 )}
               </button>
@@ -230,18 +228,18 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
             </pre>
           </div>
 
-          {/* Tool list */}
+          {/* Action list */}
           <div className="space-y-1.5">
             <div className="text-xs font-medium text-slate-700">
-              Exposed Tools (8)
+              What your assistant can do (8 actions)
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {MCP_TOOLS.map((t) => (
+              {ASSISTANT_ACTIONS.map((label) => (
                 <span
-                  key={t}
-                  className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] text-slate-700"
+                  key={label}
+                  className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] text-slate-700"
                 >
-                  {t}
+                  {label}
                 </span>
               ))}
             </div>

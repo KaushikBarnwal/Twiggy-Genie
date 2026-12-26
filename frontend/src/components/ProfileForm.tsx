@@ -48,7 +48,7 @@ export function ProfileForm({
 
     const parsedBudget = Number(budget);
     if (!Number.isFinite(parsedBudget) || parsedBudget < 50) {
-      setError("Default budget must be at least ₹50.");
+      setError("Please set a default budget of at least ₹50.");
       return;
     }
 
@@ -79,8 +79,8 @@ export function ProfileForm({
         <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
           <ShieldAlert className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
           <span>
-            Updating your diet or allergens immediately applies to every future
-            cart add, preview, and order check.
+            Any changes to your diet or allergies apply right away to
+            everything you add or order next.
           </span>
         </div>
       )}
@@ -171,7 +171,7 @@ export function ProfileForm({
 
       <div className="space-y-2">
         <span className="text-sm font-medium text-slate-700">
-          Diet preference (enforced in code)
+          Diet preference
         </span>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           {DIET_OPTIONS.map((opt) => {
@@ -203,7 +203,7 @@ export function ProfileForm({
 
       <div className="space-y-2">
         <span className="text-sm font-medium text-slate-700">
-          Allergens to block (hard guardrail)
+          Food allergies to avoid
         </span>
         <div className="flex flex-wrap gap-2">
           {ALLERGEN_OPTIONS.map((a) => {
@@ -226,8 +226,8 @@ export function ProfileForm({
           })}
         </div>
         <p className="text-xs text-slate-500">
-          Any dish containing a selected allergen is blocked at the API and MCP
-          tool level.
+          Dishes containing any selected ingredient are always blocked before
+          they can enter your cart.
         </p>
       </div>
 

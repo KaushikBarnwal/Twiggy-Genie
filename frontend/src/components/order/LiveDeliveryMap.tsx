@@ -609,7 +609,7 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
             }`}
           >
             <Compass className="h-3.5 w-3.5" />
-            {tilted ? "3D Tilt" : "2D"}
+            {tilted ? "Tilt view" : "Flat view"}
           </button>
           <button
             type="button"
@@ -621,9 +621,9 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
           </button>
         </div>
 
-        {/* Simulated badge */}
+        {/* Demo route note */}
         <div className="absolute top-3 right-3 z-10 rounded-full bg-slate-900/85 text-white px-2.5 py-1 text-[10px] font-medium backdrop-blur">
-          Simulated (not GPS)
+          Demo route (not live GPS)
         </div>
 
         {/* Simple legend (positioned above attribution bar to prevent overlap) */}

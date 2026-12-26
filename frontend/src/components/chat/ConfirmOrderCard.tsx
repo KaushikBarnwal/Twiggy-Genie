@@ -153,7 +153,7 @@ export function ConfirmOrderCard({
                   : "none blocked"}
               </span>
               <span className="text-slate-500 block leading-tight">
-                Verified in code
+                Checked & safe
               </span>
             </div>
           </div>
@@ -210,8 +210,8 @@ export function ConfirmOrderCard({
             <div className="flex items-start gap-2 text-xs text-amber-950 font-medium">
               <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
               <span>
-                High-value order: total ₹{preview.total_amount} exceeds ₹
-                {preview.high_value_threshold}. Explicit confirmation is required.
+                Large order check: your total is ₹{preview.total_amount} (above ₹
+                {preview.high_value_threshold}). Please confirm to continue.
               </span>
             </div>
             <label className="flex items-center gap-2 text-xs text-amber-950 cursor-pointer">
@@ -230,8 +230,8 @@ export function ConfirmOrderCard({
         {invalid && (
           <div className="rounded-lg bg-slate-200 px-2.5 py-1.5 text-xs text-slate-700">
             {cartChanged
-              ? "Your cart changed after preview. Refresh to get a new confirmation."
-              : "Preview expired. Refresh to generate a fresh confirmation ID."}
+              ? "Your cart was updated. Refresh to review the latest order."
+              : "This order summary expired. Refresh to check the latest total."}
           </div>
         )}
 

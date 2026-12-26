@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Twiggy Genie — Safe AI Food Ordering over MCP",
+  title: "Twiggy Genie — Smart Food Ordering Assistant",
   description:
-    "Order food naturally with guardrail-enforced AI over the Twiggy MCP server.",
+    "Order food naturally with automatic diet, allergy, and budget protection.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

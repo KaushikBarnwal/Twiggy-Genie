@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Loader2, Play, ShieldAlert, Sparkles } from "lucide-react";
+import { Loader2, Play, ShieldAlert } from "lucide-react";
 import {
   ApiError,
   createDemoSessionApi,
@@ -22,19 +22,19 @@ const DEMO_PRESETS: Array<{
   {
     id: "blr-veg-peanut",
     label: "Bengaluru · Veg · No Peanut",
-    sub: "Budget ₹500 — allergen guard demo",
+    sub: "Budget ₹500 · Avoids peanuts",
     profile: { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 },
   },
   {
     id: "bom-jain",
     label: "Mumbai · Jain",
-    sub: "Budget ₹450 — strict Jain filter",
+    sub: "Budget ₹450 · Jain-friendly only",
     profile: { diet: "jain", allergens: [], city: "Mumbai", budget: 450 },
   },
   {
     id: "maa-nonveg-shellfish",
     label: "Chennai · Non-Veg · No Shellfish",
-    sub: "Budget ₹600 — prawn curry trap",
+    sub: "Budget ₹600 · Avoids shellfish",
     profile: { diet: "nonveg", allergens: ["shellfish"], city: "Chennai", budget: 600 },
   },
 ];
@@ -62,7 +62,7 @@ export default function LoginPage() {
       setError(
         err instanceof ApiError
           ? err.message
-          : "Could not start demo session. Is the backend running?"
+          : "Could not start the demo right now. Please try again in a moment."
       );
       setDemoLoadingId(null);
     }
@@ -89,14 +89,18 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-orange-50/70 to-slate-50">
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
         <div className="flex flex-col items-center text-center gap-2">
-          <div className="h-11 w-11 rounded-2xl bg-orange-600 text-white flex items-center justify-center shadow-sm">
-            <Sparkles className="h-5 w-5" />
-          </div>
+          <img
+            src="/logo.svg"
+            alt="Twiggy Genie"
+            width={44}
+            height={44}
+            className="h-11 w-11 rounded-2xl shadow-sm"
+          />
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
             Log in to Twiggy Genie
           </h1>
           <p className="text-xs text-slate-500">
-            Safe AI food ordering over the Twiggy MCP server
+            Your smart food ordering assistant — safe, fast, and personalized.
           </p>
         </div>
 
@@ -182,7 +186,7 @@ export default function LoginPage() {
             );
           })}
           <p className="text-[11px] text-slate-400 text-center">
-            Each click creates a fresh isolated user via <code className="font-mono">/api/eval/token</code>.
+            Each demo starts fresh with its own preferences and cart.
           </p>
         </div>
 

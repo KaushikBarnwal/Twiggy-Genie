@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { ProfileForm } from "@/components/ProfileForm";
 import { clearToken, getProfileApi, getToken } from "@/lib/api";
 import type { UserProfile } from "@/lib/types";
@@ -36,15 +36,19 @@ export default function OnboardingPage() {
     <div className="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-orange-50/70 to-slate-50">
       <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-orange-600 text-white flex items-center justify-center shrink-0">
-            <Sparkles className="h-5 w-5" />
-          </div>
+          <img
+            src="/logo.svg"
+            alt="Twiggy Genie"
+            width={40}
+            height={40}
+            className="h-10 w-10 rounded-xl shadow-sm shrink-0"
+          />
           <div>
             <h1 className="text-lg font-bold text-slate-900">
-              Set up your food profile
+              Set up your food preferences
             </h1>
             <p className="text-xs text-slate-500">
-              Your diet & allergen choices are enforced in code on every order.
+              We automatically keep every dish suggestion and order safe for you.
             </p>
           </div>
         </div>

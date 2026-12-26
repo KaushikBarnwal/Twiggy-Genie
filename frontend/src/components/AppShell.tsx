@@ -115,11 +115,11 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
           <button
             type="button"
             onClick={() => setMcpOpen(true)}
-            title="Connect via MCP"
+            title="Connect another AI assistant"
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 transition cursor-pointer ml-1"
           >
             <Plug className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline text-xs font-semibold">MCP</span>
+            <span className="hidden sm:inline text-xs font-semibold">Connect AI</span>
           </button>
           <button
             type="button"
