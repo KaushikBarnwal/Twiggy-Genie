@@ -158,6 +158,8 @@ export default function ChatPage() {
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const isNearBottomRef = useRef(true);
+  const [showJumpLatest, setShowJumpLatest] = useState(false);
   const subscriptionsRef = useRef<Map<string, () => void>>(new Map());
   const recognitionRef = useRef<BrowserSpeechRecognition | null>(null);
   const autoSpeakRef = useRef(false);
@@ -268,6 +270,8 @@ export default function ChatPage() {
     setSpeakingMsgId(null);
     setErrorBanner(null);
     setMessages([]);
+    isNearBottomRef.current = true;
+    setShowJumpLatest(false);
   };
 
   const handleCancelInlineOrder = async (orderId: string) => {
@@ -389,10 +393,27 @@ export default function ChatPage() {
     };
   }, [router, trackOrderLive]);
 
+  const handleChatScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 96;
+    isNearBottomRef.current = nearBottom;
+    setShowJumpLatest((prev) => (prev === !nearBottom ? prev : !nearBottom));
+  };
+
+  const scrollToLatest = (behavior: ScrollBehavior = "smooth") => {
+    const el = scrollRef.current;
+    if (!el) return;
+    isNearBottomRef.current = true;
+    setShowJumpLatest(false);
+    el.scrollTo({ top: el.scrollHeight, behavior });
+  };
+
   useEffect(() => {
+    if (!isNearBottomRef.current) return;
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
-      behavior: "smooth",
+      behavior: streaming ? "auto" : "smooth",
     });
   }, [messages, streaming]);
 
@@ -402,6 +423,8 @@ export default function ChatPage() {
 
     setErrorBanner(null);
     setInput("");
+    isNearBottomRef.current = true;
+    setShowJumpLatest(false);
 
     const userMsg: ChatMessage = { id: makeId(), role: "user", content: text };
     const assistantId = makeId();
@@ -773,10 +796,12 @@ export default function ChatPage() {
             </div>
           )}
 
-          <div
-            ref={scrollRef}
-            className="flex-1 overflow-y-auto px-4 py-5 space-y-4"
-          >
+          <div className="flex-1 relative min-h-0 flex flex-col">
+            <div
+              ref={scrollRef}
+              onScroll={handleChatScroll}
+              className="flex-1 overflow-y-auto px-4 py-5 space-y-4"
+            >
             {messages.length === 0 ? (
               <div className="max-w-xl mx-auto pt-8 sm:pt-14 text-center space-y-5">
                 <div className="h-12 w-12 mx-auto rounded-2xl bg-orange-600 text-white flex items-center justify-center shadow-sm">
@@ -832,7 +857,7 @@ export default function ChatPage() {
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
-                    className={`flex ${
+                    className={`flex chat-enter ${
                       msg.role === "user" ? "justify-end" : "justify-start"
                     }`}
                   >
@@ -904,36 +929,40 @@ export default function ChatPage() {
                         )}
 
                         {msg.preview && (
-                          <ConfirmOrderCard
-                            preview={msg.preview}
-                            cartHash={cart?.cart_hash ?? null}
-                            userDiet={user.diet}
-                            userAllergens={user.allergens}
-                            userBudget={user.defaultBudget}
-                            onConfirm={handleConfirmCard}
-                            onRefreshPreview={handlePreviewButton}
-                            onDismiss={() =>
-                              setMessages((prev) =>
-                                prev.map((m) =>
-                                  m.id === msg.id ? { ...m, preview: undefined } : m
+                          <div className="chat-enter">
+                            <ConfirmOrderCard
+                              preview={msg.preview}
+                              cartHash={cart?.cart_hash ?? null}
+                              userDiet={user.diet}
+                              userAllergens={user.allergens}
+                              userBudget={user.defaultBudget}
+                              onConfirm={handleConfirmCard}
+                              onRefreshPreview={handlePreviewButton}
+                              onDismiss={() =>
+                                setMessages((prev) =>
+                                  prev.map((m) =>
+                                    m.id === msg.id ? { ...m, preview: undefined } : m
+                                  )
                                 )
-                              )
-                            }
-                          />
+                              }
+                            />
+                          </div>
                         )}
 
                         {msg.orderId && (
                           activeOrders[msg.orderId] ? (
-                            <OrderStatusStepper
-                              order={activeOrders[msg.orderId]!}
-                              compact
-                              cancelling={cancellingOrderId === msg.orderId}
-                              onCancel={handleCancelInlineOrder}
-                            />
+                            <div className="chat-enter">
+                              <OrderStatusStepper
+                                order={activeOrders[msg.orderId]!}
+                                compact
+                                cancelling={cancellingOrderId === msg.orderId}
+                                onCancel={handleCancelInlineOrder}
+                              />
+                            </div>
                           ) : (
                             <Link
                               href={`/orders/${msg.orderId}`}
-                              className="inline-flex items-center gap-1.5 mt-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100 transition"
+                              className="chat-enter inline-flex items-center gap-1.5 mt-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-semibold text-orange-700 hover:bg-orange-100 transition"
                             >
                               Track order #{msg.orderId.slice(0, 8)}
                               <ArrowRight className="h-3.5 w-3.5" />
@@ -945,6 +974,17 @@ export default function ChatPage() {
                   </div>
                 ))}
               </div>
+            )}
+            </div>
+
+            {showJumpLatest && messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => scrollToLatest("smooth")}
+                className="chat-enter absolute bottom-3 left-1/2 -translate-x-1/2 z-10 rounded-full border border-slate-200 bg-white/95 backdrop-blur px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-md hover:bg-orange-50 hover:text-orange-700 hover:border-orange-200 transition cursor-pointer"
+              >
+                Jump to latest ↓
+              </button>
             )}
           </div>
 
