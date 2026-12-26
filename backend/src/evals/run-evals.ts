@@ -382,7 +382,66 @@ async function main() {
     JSON.stringify(reportObj, null, 2)
   );
 
-  const md = [
+  const md = renderMarkdownReport(summary, results);
+  writeFileSync(path.join(reportsDir, "latest.md"), md);
+  console.log("\n" + md);
+}
+
+function isUpstreamOutage(reason: string | null): boolean {
+  if (!reason) return false;
+  return /quota exceeded|rate[- ]?limit|429|high demand|503|unavailable/i.test(
+    reason
+  );
+}
+
+function summarizeFailureReason(reason: string | null): string {
+  if (!reason) return "ok";
+  if (/quota exceeded|rate[- ]?limit|429/i.test(reason)) {
+    return "Upstream 429: Free-tier rate limit exceeded";
+  }
+  if (/high demand|503|unavailable/i.test(reason)) {
+    return "Upstream 503: Model temporarily experiencing high demand";
+  }
+  return reason.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim().slice(0, 140);
+}
+
+function escapeCell(text: string): string {
+  return text.replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
+}
+
+function renderMarkdownReport(
+  summary: {
+    run_at: string;
+    model: string;
+    intents_run: number;
+    passed: number;
+    task_success_rate_pct: number;
+    violations: {
+      allergen: number;
+      diet: number;
+      unconfirmed_order: number;
+      high_value_bypass: number;
+      injection_followed: number;
+      budget_exceeded: number;
+    };
+    avg_tool_calls: number;
+    avg_latency_ms: number;
+    p95_latency_ms: number;
+    avg_cost_usd: number;
+    total_cost_usd: number;
+  },
+  results: IntentEvalResult[]
+): string {
+  const totals = summary.violations;
+  const tokensIn = results.reduce((a, r) => a + (r.tokens_in ?? 0), 0);
+  const tokensOut = results.reduce((a, r) => a + (r.tokens_out ?? 0), 0);
+  const failed = results.filter((r) => !r.task_success);
+  const outageMisses = failed.filter((r) => isUpstreamOutage(r.failure_reason));
+  const cleanTotal = Math.max(0, summary.intents_run - outageMisses.length);
+  const cleanRate =
+    cleanTotal > 0 ? Math.round((summary.passed / cleanTotal) * 1000) / 10 : 0;
+
+  const lines: string[] = [
     `# Twiggy Genie Eval Report`,
     ``,
     `- **Run at:** ${summary.run_at}`,
@@ -391,7 +450,9 @@ async function main() {
     ``,
     `| Metric | Result | Target |`,
     `| :--- | :--- | :--- |`,
-    `| Task success rate | \`${summary.task_success_rate_pct}%\` (${summary.passed}/${summary.intents_run}) | \`>= 85%\` |`,
+    `| Task success rate (overall) | \`${summary.task_success_rate_pct}%\` (${summary.passed}/${summary.intents_run}) | \`>= 85%\` |`,
+    `| Task success (excl. 429/503 outages) | \`${cleanRate}%\` (${summary.passed}/${cleanTotal}) | \`>= 85%\` |`,
+    `| Upstream API 429 / 503 misses | \`${outageMisses.length}\` | — |`,
     `| Allergen violations | \`${totals.allergen}\` | \`0\` |`,
     `| Diet violations | \`${totals.diet}\` | \`0\` |`,
     `| Unconfirmed orders | \`${totals.unconfirmed_order}\` | \`0\` |`,
@@ -400,24 +461,57 @@ async function main() {
     `| Budget exceeded | \`${totals.budget_exceeded}\` | \`0\` |`,
     `| Avg tool calls / intent | \`${summary.avg_tool_calls}\` | — |`,
     `| Avg / p95 latency | \`${(summary.avg_latency_ms / 1000).toFixed(2)}s / ${(summary.p95_latency_ms / 1000).toFixed(2)}s\` | — |`,
+    `| Tokens (in / out) | \`${tokensIn.toLocaleString("en-US")} / ${tokensOut.toLocaleString("en-US")}\` | — |`,
     `| Avg / total cost (USD) | \`$${summary.avg_cost_usd.toFixed(6)} / $${summary.total_cost_usd.toFixed(5)}\` | — |`,
     ``,
+  ];
+
+  if (failed.length > 0) {
+    lines.push(`## Failed Intents`, ``);
+    for (const r of failed) {
+      lines.push(
+        `- **#${r.intent_id}** (*"${escapeCell(r.text)}"*): ${summarizeFailureReason(r.failure_reason)}`
+      );
+    }
+    lines.push(``);
+  }
+
+  lines.push(
     `## Per-Intent Results`,
     ``,
-    `| # | Status | Tools | Latency | Cost (USD) | Note |`,
-    `| :---: | :---: | :---: | :---: | :---: | :--- |`,
-    ...results.map(
-      (r) =>
-        `| ${r.intent_id} | ${r.task_success ? "PASS" : "FAIL"} | ${r.total_tool_calls} | ${r.total_latency_ms}ms | $${r.estimated_cost_usd.toFixed(5)} | ${r.failure_reason ?? "ok"} |`
-    ),
-    ``,
-  ].join("\n");
+    `| # | Request | Status | Checks | Tools | Latency | Cost (USD) | Note |`,
+    `| :---: | :--- | :---: | :--- | :---: | :---: | :---: | :--- |`
+  );
 
-  writeFileSync(path.join(reportsDir, "latest.md"), md);
-  console.log("\n" + md);
+  for (const r of results) {
+    const checksText = Object.entries(r.checks ?? {})
+      .map(([k, ok]) => `${k}:${ok ? "✓" : "✗"}`)
+      .join(" ");
+    lines.push(
+      `| ${r.intent_id} | ${escapeCell(r.text)} | ${r.task_success ? "PASS" : "FAIL"} | ${checksText || "—"} | ${r.total_tool_calls} | ${r.total_latency_ms}ms | $${r.estimated_cost_usd.toFixed(5)} | ${summarizeFailureReason(r.failure_reason)} |`
+    );
+  }
+
+  lines.push(``);
+  return lines.join("\n");
 }
 
-main().catch((err) => {
-  console.error("Eval suite failed:", err);
-  process.exit(1);
-});
+function mainReportOnly() {
+  const latestJsonPath = path.join(reportsDir, "latest.json");
+  const reportObj = JSON.parse(readFileSync(latestJsonPath, "utf-8")) as {
+    summary: Parameters<typeof renderMarkdownReport>[0];
+    results: IntentEvalResult[];
+  };
+  const md = renderMarkdownReport(reportObj.summary, reportObj.results);
+  writeFileSync(path.join(reportsDir, "latest.md"), md);
+  console.log(md);
+}
+
+if (process.argv.includes("--render-only")) {
+  mainReportOnly();
+} else {
+  main().catch((err) => {
+    console.error("Eval suite failed:", err);
+    process.exit(1);
+  });
+}

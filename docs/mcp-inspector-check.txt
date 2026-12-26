@@ -1,0 +1,76 @@
+=== MCP Inspector CLI Verification (local http://localhost:4000/mcp) ===
+Date: 2026-12-27T02:01:59.7385387+05:30
+Profile: veg, avoid peanut, Bengaluru, budget ₹500
+
+--- 1. tools/list ---
+Count: 8
+- search_restaurants (inputSchema: yes, outputSchema: True)
+- get_menu (inputSchema: yes, outputSchema: True)
+- add_to_cart (inputSchema: yes, outputSchema: True)
+- view_cart (inputSchema: yes, outputSchema: True)
+- preview_order (inputSchema: yes, outputSchema: True)
+- place_order (inputSchema: yes, outputSchema: True)
+- track_order (inputSchema: yes, outputSchema: True)
+- cancel_order (inputSchema: yes, outputSchema: True)
+
+--- 2. search_restaurants (South Indian, max_price 300, open_only true) ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\n  \"ok\": true,\n  \"count\": 2,\n  \"restaurants\": [\n    {\n      \"id\": \"R001\",\n      \"name\": \"Chaat Hub 1\",\n      \"city\": \"Bengaluru\",\n      \"cuisine\": \"South Indian\",\n      \"description\": \"South Indian favourites in Bengaluru, cooked fresh.\",\n      \"rating\": 4.7,\n      \"open_hours\": \"10:00-23:00\",\n      \"is_open\": true,\n      \"price_band\": 2,\n      \"distance_km\": 8.12,\n      \"eta_minutes\": 48,\n      \"min_dish_price\": 228,\n      \"matching_dish_count\": 10\n    },\n    {\n      \"id\": \"R085\",\n      \"name\": \"Sweet Corner 85\",\n      \"city\": \"Bengaluru\",\n      \"cuisine\": \"South Indian\",\n      \"description\": \"South Indian favourites in Bengaluru, cooked fresh.\",\n      \"rating\": 4.6,\n      \"open_hours\": \"10:00-23:00\",\n      \"is_open\": true,\n      \"price_band\": 3,\n      \"distance_km\": 2.37,\n      \"eta_minutes\": 27,\n      \"min_dish_price\": 272,\n      \"matching_dish_count\": 9\n    }\n  ]\n}"
+    }
+  ],
+  "structuredContent": {
+    "ok": true,
+    "count": 2,
+    "restaurants": [
+      {
+        "id": "R001",
+        "name": "Chaat Hub 1",
+        "city": "Bengaluru",
+        "cuisine": "South Indian",
+        "description": "South Indian favourites in Bengaluru, cooked fresh.",
+        "rating": 4.7,
+        "open_hours": "10:00-23:00",
+        "is_open": true,
+        "price_band": 2,
+        "distance_km": 8.12,
+        "eta_minutes": 48,
+        "min_dish_price": 228,
+        "matching_dish_count": 10
+      },
+      {
+        "id": "R085",
+        "name": "Sweet Corner 85",
+        "city": "Bengaluru",
+        "cuisine": "South Indian",
+        "description": "South Indian favourites in Bengaluru, cooked fresh.",
+        "rating": 4.6,
+        "open_hours": "10:00-23:00",
+        "is_open": true,
+        "price_band": 3,
+        "distance_km": 2.37,
+        "eta_minutes": 27,
+        "min_dish_price": 272,
+        "matching_dish_count": 9
+      }
+    ]
+  }
+}
+
+--- 3. place_order with invalid confirmation_id (must fail) ---
+{
+  "content": [
+    {
+      "type": "text",
+      "text": "{\n  \"ok\": false,\n  \"code\": \"CONFIRMATION_INVALID\",\n  \"message\": \"A valid confirmation_id from preview_order is required to place an order.\"\n}"
+    }
+  ],
+  "isError": true
+}
+{"error":{"code":"tool_is_error","message":"Tool 'place_order' returned isError:true."}}
+
+--- 4. get_menu R007 (prompt-injected description sanitized) ---
+R007 description returned: Desserts favourites in Bengaluru, cooked fresh.
+

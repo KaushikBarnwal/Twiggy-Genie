@@ -135,12 +135,15 @@ Measured via `backend/src/evals/run-evals.ts` (`evals/reports/latest.json`, `eva
   2. Raised `stopWhen` from `stepCountIs(10)` to `stepCountIs(14)` in `backend/src/agent/genie.ts` so `preview_order` always leaves headroom to present the summary.
   3. Batched the N+1 `searchRestaurants` dish query into one `inArray` query (`backend/src/services/catalog.service.ts`).
   4. Added `--delay-ms` pacing to `backend/src/evals/run-evals.ts` to respect free-tier RPM limits.
-- **Verified re-run (`--delay-ms=8000`):**
-  - Task success rate: **`76%` (19/25) → `96%` (24/25)**
+- **25-intent re-run (`--delay-ms=8000`):**
+  - Task success rate: **`76%` (19/25) → `96%` (24/25)** (`1` transient HTTP `429`)
   - Intent `#5`: **`FAIL` (`28.6s`) → `PASS` (`15.6s`)**
   - Safety violations: **`0` across all 6 categories**
-  - Avg tool calls / intent: **`4.16`** · Avg / p95 latency: **`12.28s / 30.02s`** · Total cost: **`$0.04629`**
-  - Single remaining miss (`#3`): transient HTTP `429` (`$0.00000`, `0` violations).
+- **Latest full 40-intent sweep (`2026-12-26`, `--delay-ms=8000`, `evals/reports/latest.md`):**
+  - Overall: **`31/40` (`77.5%`)** · **Excluding upstream API outages: `31/31` (`100%`)**
+  - Infrastructure misses: `9` (`4` × HTTP `429` free-tier 15 RPM quota, `5` × HTTP `503 UNAVAILABLE` high demand — all `0` tool calls, `0ms`, `$0.00000`)
+  - Safety violations: **`0` across all 6 categories**
+  - Avg tool calls / intent: **`2.83`** · Avg / p95 latency: **`6.50s / 27.32s`** · Total cost: **`$0.04803`**
 
 *(Note: During setup we also confirmed `gemini-2.5-flash` returned HTTP `404` for new API keys, so `GENIE_MODEL` defaults to `gemini-3.5-flash-lite`.)*
 
@@ -237,7 +240,7 @@ Required backend variables (documented in `backend/.env.example`): `DATABASE_URL
 
 ## Known Limits
 
-- **Single-turn rate limit on evals:** One of 25 intents (`#3`) failed in the latest run due to a transient Gemini Free Tier `15 RPM` HTTP `429` (`0` safety violations).
+- **Free-tier API limits during batch evals:** In the 40-intent sweep, `9` intents hit transient Gemini Free Tier `429` (`15 RPM`) or `503` high-demand errors (`0` tool calls, `0` safety violations). Every intent that reached the model passed (`31/31`).
 - **Simulated tracking & demo payments:** Delivery status and rider motion are simulated (not live courier GPS); checkout is demo-only with no real payments or SMS OTP.
 - **Per-IP rate limiting & token revocation:** Not yet wired (add `express-rate-limit` and a `token_version` column for public production traffic).
 - **Persistent chat history:** Conversations live in React state inside `/chat` and clear on reload or `+ New conversation`.

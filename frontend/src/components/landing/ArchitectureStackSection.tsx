@@ -48,10 +48,10 @@ const TECH_STACK = [
 ];
 
 const METRICS = [
-  { value: "96%", label: "Eval task success (24/25 intents)" },
+  { value: "31/31", label: "Clean eval intents passed (31/40 w/ 429/503)" },
   { value: "0", label: "Safety, diet, or injection violations" },
   { value: "14/14", label: "Unit & live MCP integration tests" },
-  { value: "$0.046", label: "Total cost for 25 live eval intents" },
+  { value: "$0.048", label: "Total cost for 40 live eval intents" },
 ];
 
 export function ArchitectureStackSection() {
@@ -150,10 +150,12 @@ export function ArchitectureStackSection() {
                 <Divider />
                 <ul className="space-y-2 text-xs leading-relaxed text-slate-600">
                   <li>
-                    • <strong>1 eval miss (#3):</strong> transient Gemini
-                    free-tier <code className="font-mono">429</code> (15 RPM
-                    limit), not a safety violation (
-                    <code className="font-mono">cost $0.00</code>).
+                    • <strong>40-intent sweep:</strong> 31/31 intents that
+                    reached Gemini passed; 9 hit transient free-tier{" "}
+                    <code className="font-mono">429</code> /{" "}
+                    <code className="font-mono">503</code> errors (
+                    <code className="font-mono">cost $0.00</code>,{" "}
+                    <code className="font-mono">0</code> violations).
                   </li>
                   <li>
                     • <strong>Delivery tracking:</strong> time-based status

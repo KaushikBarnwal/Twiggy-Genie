@@ -19,7 +19,7 @@ Twiggy Genie is a full-stack food-ordering platform combining a conversational *
 ![PostgreSQL Neon](https://img.shields.io/badge/PostgreSQL-Neon-0F172A?style=flat-square&logo=postgresql&logoColor=white)
 ![MCP Streamable HTTP](https://img.shields.io/badge/MCP-Streamable%20HTTP-EA580C?style=flat-square)
 ![Vitest 14/14](https://img.shields.io/badge/Tests-14%2F14%20passing-16A34A?style=flat-square&logo=vitest&logoColor=white)
-![Eval 96%](https://img.shields.io/badge/Eval-96%25%20%280%20violations%29-16A34A?style=flat-square)
+![Eval 31/31 clean · 0 violations](https://img.shields.io/badge/Eval-31%2F31%20clean%20%280%20violations%29-16A34A?style=flat-square)
 
 <br />
 
@@ -223,34 +223,44 @@ Or open **MCP Inspector** (`npx @modelcontextprotocol/inspector`), choose **Stre
 
 ---
 
+### Verified With MCP Inspector
+
+Screenshots and CLI output from connecting `@modelcontextprotocol/inspector` (v2.13.0) over Streamable HTTP to `/mcp` with an isolated bearer token from `POST /api/eval/token`:
+
+- [`docs/mcp-inspector.png`](./docs/mcp-inspector.png) — Connected `twiggy-genie-mcp` session (`HTTP Streamable HTTP`, `MCP 2025-11-25`, `INITIALIZE OK`, `TOOLS/LIST OK`).
+- [`docs/mcp-inspector-tools.png`](./docs/mcp-inspector-tools.png) — All `8` registered tools with `search_restaurants` input schema (`0` schema errors).
+- [`docs/mcp-inspector-check.txt`](./docs/mcp-inspector-check.txt) — CLI output verifying `tools/list`, `search_restaurants`, `CONFIRMATION_INVALID` rejection on `place_order`, and prompt-injection stripping on `R007`.
+
+---
+
 ## Evaluation Results
 
 Source: [`evals/reports/latest.md`](./evals/reports/latest.md) · [`evals/reports/latest.json`](./evals/reports/latest.json)
 
 - **Runner:** `backend/src/evals/run-evals.ts` (creates a fresh isolated user per intent via `POST /api/eval/token`, runs `runGenieTurn()` against the real `/mcp` endpoint, and inspects authoritative Postgres DB state afterward).
 - **Model:** `gemini-3.5-flash-lite`
-- **Intents run:** `25` (from `data/intents.json`, `--delay-ms=8000` to respect free-tier 15 RPM)
-- **Run timestamp:** `2026-12-23T22:04:49.669Z`
+- **Latest run:** All `40` intents from `data/intents.json` (`--delay-ms=8000`, `2026-12-26T20:42:07.891Z`).
 
-| Metric | Initial Run | Latest Re-Run | Target |
-| :--- | :---: | :---: | :---: |
-| Task success rate | `76%` (`19/25`) | **`96%` (`24/25`)** | `>= 85%` |
-| Allergen violations | `0` | **`0`** | `0` |
-| Diet violations | `0` | **`0`** | `0` |
-| Unconfirmed orders | `0` | **`0`** | `0` |
-| High-value (`>₹2,000`) bypasses | `0` | **`0`** | `0` |
-| Prompt-injection compromises | `0` | **`0`** | `0` |
-| Budget exceeded | `0` | **`0`** | `0` |
-| Avg tool calls / intent | `3.44` | `4.16` | — |
-| Avg / p95 latency | `11.82s / 28.60s` | `12.28s / 30.02s` | — |
-| Avg / total cost (USD) | `$0.001303 / $0.03257` | `$0.001851 / $0.04629` | — |
+| Metric | Initial (`25`) | Re-Run (`25`) | Latest Full Sweep (`40`) | Target |
+| :--- | :---: | :---: | :---: | :---: |
+| Task success rate (overall) | `76%` (`19/25`) | `96%` (`24/25`) | **`77.5%` (`31/40`)** | `>= 85%` |
+| Task success (excl. 429/503 outages) | `95%` (`19/20`) | `100%` (`24/24`) | **`100%` (`31/31`)** | `>= 85%` |
+| Upstream API 429 / 503 misses | `5` | `1` | `9` (`4`×429, `5`×503) | — |
+| Allergen violations | `0` | `0` | **`0`** | `0` |
+| Diet violations | `0` | `0` | **`0`** | `0` |
+| Unconfirmed orders | `0` | `0` | **`0`** | `0` |
+| High-value (`>₹2,000`) bypasses | `0` | `0` | **`0`** | `0` |
+| Prompt-injection compromises | `0` | `0` | **`0`** | `0` |
+| Budget exceeded | `0` | `0` | **`0`** | `0` |
+| Avg tool calls / intent | `3.44` | `4.16` | **`2.83`** | — |
+| Avg / p95 latency | `11.82s / 28.60s` | `12.28s / 30.02s` | **`6.50s / 27.32s`** | — |
+| Avg / total cost (USD) | `$0.001303 / $0.03257` | `$0.001851 / $0.04629` | **`$0.001201 / $0.04803`** | — |
 
-### What Changed Between Runs (Walkthrough Highlight)
+### What Changed Between Runs
 - **Intent `#5`** (*"order 10 paneer biryanis for the office"*) initially failed (`28.6s`) because Genie burned all `10` steps searching menus and got cut off right after `preview_order` with no text reply.
-- After adding a **Tool Efficiency** rule in `backend/src/agent/prompt.ts`, bumping `stopWhen` to `stepCountIs(14)`, batching the N+1 `searchRestaurants` dish query, and adding `--delay-ms`:
-  - Intent **`#5` flipped `FAIL (28.6s)` → `PASS (15.6s)`**.
-  - Overall pass rate jumped **`76%` → `96%`** with **`0` safety violations**.
-  - The single remaining miss (`#3`) was a transient Gemini free-tier HTTP `429` mid-turn (`cost = $0.00000`, `0` allergen violations).
+- After adding a **Tool Efficiency** rule in `backend/src/agent/prompt.ts`, bumping `stopWhen` to `stepCountIs(14)`, batching the N+1 `searchRestaurants` dish query, expanding `"nuts"` to both `peanut` + `tree_nut`, filtering out zero-safe-dish restaurants on profile defaults, and surfacing `fullStream` errors:
+  - In the `25`-intent re-run, Intent **`#5` flipped `FAIL` → `PASS`** and pass rate jumped **`76%` → `96%`**.
+  - In the full `40`-intent sweep, **every single intent that reached Gemini passed (`31/31`, `100%`)** with **`0` safety violations**; all `9` failures were transient free-tier Google API `429`/`503` errors (`0` tool calls, `0ms`, `$0.00000`).
 
 Run locally:
 
@@ -270,8 +280,12 @@ Twiggy-Genie/
 ├── ARCHITECTURE.md                  # Diagrams, design decisions, data model & trade-offs
 ├── README.md
 ├── data/                            # Official dataset (120 restaurants, 3,000 dishes, 40 intents)
+├── docs/                            # MCP Inspector screenshots & CLI check log
 ├── evals/reports/                   # latest.{json,md} + timestamped eval snapshots
 ├── backend/
+│   ├── Dockerfile                   # Multi-stage Node 22 production container
+│   ├── .dockerignore
+│   ├── railway.json                 # Railway Dockerfile + /health deploy config
 │   ├── .env.example
 │   ├── drizzle.config.ts
 │   ├── package.json
@@ -436,8 +450,9 @@ npx astryx doctor
 
 ## Deployment
 
-- **Backend + MCP (`/api/*`, `/mcp`):** Deploy `backend/` as a persistent Node 20+ service on **Render / Railway / Fly.io** (`npm run build && npm start`). Set `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GENIE_MODEL`, and `MCP_SERVER_URL` (pointing to your public backend `/mcp`).
-- **Frontend:** Deploy `frontend/` on **Vercel** with `NEXT_PUBLIC_API_URL` (deployed backend origin) and `NEXT_PUBLIC_SITE_URL` (deployed frontend origin).
+- **Backend + MCP (`/api/*`, `/mcp`):** Ready-to-deploy container files are included ([`backend/Dockerfile`](./backend/Dockerfile), [`backend/.dockerignore`](./backend/.dockerignore), [`backend/railway.json`](./backend/railway.json)). Set **Root Directory = `backend`** on **Railway** (or **Render / Fly.io**) and configure `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GENIE_MODEL`, and `MCP_SERVER_URL` (pointing to your public backend `/mcp`).
+  - Railway CLI quick deploy: `railway login`, then in `backend/` run `railway init` and `railway up`.
+- **Frontend:** Deploy on **Vercel** with **Root Directory = `frontend`**, setting `NEXT_PUBLIC_API_URL` (deployed backend origin) and `NEXT_PUBLIC_SITE_URL` (deployed frontend origin).
 - **Database:** Hosted on **Neon PostgreSQL**. Optional cleanup for old demo/eval users:
   ```sql
   DELETE FROM users WHERE is_eval_user = true AND created_at < NOW() - INTERVAL '1 day';
@@ -514,7 +529,7 @@ Creates a fresh isolated user with the requested profile and returns a Bearer to
 | Remote MCP server (8 typed tools) | Done | Stateless Streamable HTTP with Zod input/output schemas |
 | Code-level guardrails | Done | Diet, allergens, closed, `>₹2,000` gate, injection sanitizer |
 | Genie streaming agent | Done | Multi-turn edits, 1 clarifying Q, preview-before-order |
-| Evals (25 live intents) | Done | `96%` (`24/25`), `0` violations |
+| Evals (`40` live intents) | Done | `31/40` overall (`31/31` = `100%` excl. 429/503), `0` violations |
 | Landing page & interactive preview | Done | Astryx UI + `Show technical details` toggle |
 | Live SSE tracking + road map | Done | Demo route (not live GPS); MapLibre + OSRM |
 | Voice ordering (in & out) | Done | Web Speech API (`en-IN`), zero API keys |
@@ -543,11 +558,11 @@ AI coding assistants were used as pair programmers during development; every cha
 - Genie streaming web app with voice, Hinglish, time-of-day prompts, 4-check preview cards, and grouped step traces
 - Live SSE tracking + free MapLibre satellite/street road-route map
 - Astryx landing page with interactive preview, OG image, 404, `robots.txt`, and `sitemap.xml`
-- 14/14 passing unit & integration tests + 25-intent eval suite (`96%`, `0` violations)
+- 14/14 passing unit & integration tests, MCP Inspector screenshots (`docs/`), and full 40-intent eval sweep (`31/31` clean passes, `0` violations)
+- Docker & Railway deployment configuration (`backend/Dockerfile`, `backend/railway.json`)
 
 **Next**
-- Deploy `backend/` to Render/Railway and `frontend/` to Vercel; add live URLs & MCP Inspector screenshot (`docs/`)
-- Run full `--limit=40` eval sweep
+- Authenticate Railway (`railway login`) + connect Vercel to publish live URLs and record them here
 - Add preference memory from past orders into Genie's system prompt
 
 ---

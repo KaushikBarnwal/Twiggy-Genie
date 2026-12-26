@@ -79,7 +79,7 @@ export function HeroSection() {
               <HStack gap={1.5} vAlign="center">
                 <StatusDot variant="success" label="0 safety violations" />
                 <Text type="supporting" color="secondary">
-                  0 safety violations (25-intent eval)
+                  0 safety violations (40-intent eval)
                 </Text>
               </HStack>
               <HStack gap={1.5} vAlign="center">

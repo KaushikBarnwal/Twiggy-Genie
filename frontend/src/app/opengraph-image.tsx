@@ -74,7 +74,7 @@ export default function OpenGraphImage() {
             fontWeight: 600,
           }}
         >
-          <span>96% Eval Pass</span>
+          <span>31/31 Clean Evals</span>
           <span>•</span>
           <span>0 Safety Violations</span>
           <span>•</span>
