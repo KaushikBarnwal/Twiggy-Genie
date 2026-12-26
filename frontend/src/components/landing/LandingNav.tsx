@@ -5,13 +5,20 @@ import { useEffect, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { getToken } from "@/lib/api";
 
 export const REPO_URL = "https://github.com/KaushikBarnwal/Twiggy-Genie";
 
+const NAV_LINKS = [
+  { href: "#features", label: "Features" },
+  { href: "#how-it-works", label: "How It Works" },
+  { href: "#stack", label: "Stack" },
+] as const;
+
 export function LandingNav() {
   const [signedIn, setSignedIn] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     setSignedIn(Boolean(getToken()));
@@ -40,36 +47,62 @@ export function LandingNav() {
 
         <nav aria-label="Primary" className="hidden md:block">
           <HStack gap={6} vAlign="center">
-            <a
-              href="#features"
-              className="text-sm font-medium text-slate-600 hover:text-slate-950 transition-colors"
-            >
-              Features
-            </a>
-            <a
-              href="#how-it-works"
-              className="text-sm font-medium text-slate-600 hover:text-slate-950 transition-colors"
-            >
-              How It Works
-            </a>
-            <a
-              href="#stack"
-              className="text-sm font-medium text-slate-600 hover:text-slate-950 transition-colors"
-            >
-              Stack
-            </a>
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="text-sm font-medium text-slate-600 hover:text-slate-950 transition-colors"
+              >
+                {link.label}
+              </a>
+            ))}
           </HStack>
         </nav>
 
-        <Button
-          label={signedIn ? "Open App" : "Try Demo"}
-          variant="primary"
-          size="sm"
-          href={demoHref}
-          as={Link}
-          endContent={<ArrowRight className="h-3.5 w-3.5" />}
-        />
+        <div className="flex items-center gap-2">
+          <Button
+            label={signedIn ? "Open App" : "Try Demo"}
+            variant="primary"
+            size="sm"
+            href={demoHref}
+            as={Link}
+            endContent={<ArrowRight className="h-3.5 w-3.5" />}
+          />
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100 md:hidden cursor-pointer"
+          >
+            {menuOpen ? (
+              <X className="h-4 w-4" />
+            ) : (
+              <Menu className="h-4 w-4" />
+            )}
+          </button>
+        </div>
       </div>
+
+      {menuOpen && (
+        <nav
+          aria-label="Mobile"
+          className="border-t border-slate-200 bg-white px-4 py-3 md:hidden"
+        >
+          <div className="flex flex-col gap-1">
+            {NAV_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={() => setMenuOpen(false)}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-950"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+        </nav>
+      )}
     </header>
   );
 }

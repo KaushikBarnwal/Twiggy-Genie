@@ -12,10 +12,31 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
+  "https://twiggy-genie.vercel.app";
+
 export const metadata: Metadata = {
-  title: "Twiggy Genie — Smart Food Ordering Assistant",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Twiggy Genie — Smart Food Ordering Assistant",
+    template: "%s · Twiggy Genie",
+  },
   description:
-    "Order food naturally with automatic diet, allergy, and budget protection.",
+    "Order food naturally from any AI assistant with automatic diet, allergy, budget, and confirmation protection.",
+  openGraph: {
+    title: "Twiggy Genie — Smart Food Ordering Assistant",
+    description:
+      "Order food naturally with automatic diet, allergy, budget, and live road-route tracking.",
+    type: "website",
+    siteName: "Twiggy Genie",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Twiggy Genie — Smart Food Ordering Assistant",
+    description:
+      "Order food naturally from any AI assistant with code-enforced safety checks.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
