@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { HStack } from "@astryxdesign/core/Layout";
 import { Text } from "@astryxdesign/core/Text";
@@ -41,11 +40,6 @@ export function LandingFooter() {
             </Text>
           </div>
         </HStack>
-
-        <Badge
-          variant="gray"
-          label="India AI Open · Round 2 · AI Engineer (Build)"
-        />
 
         <HStack gap={2} vAlign="center">
           <Button label="Live Demo" variant="ghost" size="sm" href="/login" as={Link} />

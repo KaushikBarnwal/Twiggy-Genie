@@ -16,9 +16,9 @@ const PROBLEMS = [
 
 const SOLUTIONS = [
   "Hard server-side checks block allergen overlaps, diet mismatches, and closed restaurants every time.",
-  "Untrusted restaurant descriptions are sanitized and structurally separated from instructions.",
-  "Transactional confirmation IDs bound to the exact cart hash prevent replays, edits, and >₹2,000 surprises.",
-  "One shared MCP endpoint serves Genie, Cursor, Claude Desktop, and automated graders identically.",
+  "Untrusted restaurant descriptions are cleaned and kept strictly separate from instructions.",
+  "One-time order confirmations locked to your exact cart prevent accidental repeats, silent edits, and ₹2,000+ surprises.",
+  "One shared connection serves Genie, Cursor, Claude Desktop, and other connected assistants identically.",
 ];
 
 export function ProblemSolutionSection() {
@@ -30,7 +30,7 @@ export function ProblemSolutionSection() {
             Why this exists
           </Text>
           <Heading level={2} type="display-3" textWrap="balance">
-            Letting an LLM order food shouldn&apos;t require crossed fingers.
+            Letting an AI assistant order food shouldn&apos;t require crossed fingers.
           </Heading>
         </VStack>
 

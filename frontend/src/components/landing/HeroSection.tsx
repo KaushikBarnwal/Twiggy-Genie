@@ -37,7 +37,7 @@ export function HeroSection() {
           <VStack gap={5} hAlign="start">
             <Badge
               variant="orange"
-              label="India AI Open · Round 2 · AI Engineer (Build)"
+              label="Safe AI Food Ordering"
             />
 
             <Heading level={1} type="display-2" textWrap="balance">

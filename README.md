@@ -72,18 +72,18 @@ Ordering food safely when you follow strict dietary rules or manage food allergi
 
 ## Key Features
 
-### Judge-Ready Landing Page (`/`)
-- Built with **Astryx Design System** (`@astryxdesign/core`) coexisting cleanly with Tailwind CSS v4.
-- Interactive preview simulator with 3 scenarios (*Spicy under ₹300 · No peanuts*, *Allergy check: Prawn curry*, *Large order >₹2,000*), loading skeletons, reset state, and a **`Show MCP JSON`** developer toggle.
-- Custom SVG brand mark & favicon, dynamic `1200×630` OpenGraph social card (`/opengraph-image`), AI-agent-friendly `robots.txt` & `sitemap.xml`, responsive mobile menu, and custom `404` page.
+### Landing Page & Interactive Preview (`/`)
+- Built with **Astryx Design System** (`@astryxdesign/core`) and Tailwind CSS v4 (shared theme provider across the entire app).
+- Interactive scenario preview (*Spicy under ₹300 · No peanuts*, *Allergy check: Prawn curry*, *Large order >₹2,000*) with loading skeletons, reset state, and a **`Show technical details`** toggle.
+- Custom SVG brand mark & favicon, dynamic `1200×630` OpenGraph social card (`/opengraph-image`), `robots.txt` & `sitemap.xml`, responsive mobile menu, and custom `404` page.
 
 ### Genie Conversational Ordering (`/chat`)
-- **Streaming replies** over SSE (`POST /api/chat`) with collapsible, plain-English **step traces** (showing expanded raw action ID, requested inputs, and results for evaluators).
+- **Streaming replies** over SSE (`POST /api/chat`) with collapsible, plain-English **step traces** (expanding to show raw action ID, requested inputs, and results).
 - **Multi-turn cart edits** (`"make it two"`, `"swap for something less spicy"`, `"show my cart"`) with quick follow-up chips and a **`+ New conversation`** button.
 - **Sticky composer & live cart sidebar** (desktop sidebar + mobile drawer) synced automatically after every cart action.
 - **4-check Order Preview card** displaying live expiry countdown, cart-change invalidation, budget status, and an explicit checkbox gate above **₹2,000**.
-- **Voice ordering (Bonus)** — Built-in Web Speech API (`en-IN`) mic input + per-message read-aloud speaker button and header auto-reply toggle (zero extra API keys).
-- **Hinglish & time-of-day prompts (Bonus)** — Responds naturally in Hinglish and surfaces breakfast/lunch/evening-snack/dinner starters dynamically based on local time.
+- **Voice ordering** — Built-in Web Speech API (`en-IN`) mic input + per-message read-aloud speaker button and header auto-reply toggle (zero extra API keys).
+- **Hinglish & time-of-day prompts** — Responds naturally in Hinglish and surfaces breakfast/lunch/evening-snack/dinner starters dynamically based on local time.
 - **Connect an AI Assistant modal** — Copyable `/mcp` endpoint, masked/revealable Bearer token, Cursor/MCP client JSON config, and quick connection-check command.
 
 ### Live Order Tracking (`/orders` & `/orders/[id]`)
@@ -97,21 +97,21 @@ Ordering food safely when you follow strict dietary rules or manage food allergi
 
 ### Auth, Onboarding & Profile
 - Email/password signup & login (`bcryptjs` + JWT) with strict per-user isolation across every query.
-- **3 one-click isolated demo presets** on `/login` calling `POST /api/eval/token` so concurrent judges never share carts or collide.
-- Plain, jargon-free consumer copy across every customer screen (no CAPTCHAs, cookie walls, or blockers for automated agents).
+- **3 one-click isolated demo presets** on `/login` calling `POST /api/eval/token` so concurrent visitors never share carts or affect each other's orders.
+- Plain, accessible copy across every customer screen (no CAPTCHAs or cookie walls blocking automated clients).
 
 ---
 
 ## System Architecture
 
-> Full design rationale and all 3 walkthrough answers are in [ARCHITECTURE.md](./ARCHITECTURE.md).
+> Full design rationale, sequence diagrams, data model, and trade-offs are in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ```mermaid
 flowchart LR
     subgraph Clients["Clients"]
         Web["Genie Web App<br/>(Next.js 16 · React 19 · Astryx)"]
         ExtMCP["External MCP Clients<br/>(Cursor · Claude · Inspector)"]
-        Eval["Eval Suite & Grader<br/>(backend/src/evals/run-evals.ts)"]
+        Eval["Evaluation Suite<br/>(backend/src/evals/run-evals.ts)"]
     end
 
     subgraph Backend["Twiggy Backend (Node.js 20+ · Express 5 · TS)"]
@@ -148,7 +148,7 @@ flowchart LR
 
 | Layer | Technologies |
 |---|---|
-| **Frontend** | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS v4, Astryx Design System (`@astryxdesign/core` + `theme-neutral` on `/`), Lucide React |
+| **Frontend** | Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS v4, Astryx Design System (`@astryxdesign/core` + `theme-neutral`), Lucide React |
 | **Maps & Routing** | MapLibre GL 5 (self-hosted worker in `public/maplibre-gl-worker.mjs`), Esri World Imagery, CARTO Voyager / OSM labels, OSRM routing API |
 | **Voice** | Browser Web Speech API (`SpeechRecognition` + `speechSynthesis`, `en-IN`) |
 | **Backend** | Node.js ≥ 20, Express 5, TypeScript, Zod v4, Helmet, CORS, `bcryptjs`, `jsonwebtoken`, `tsx` |
@@ -267,7 +267,7 @@ npx tsx src/evals/run-evals.ts --limit=40 --delay-ms=8000  # all 40 intents
 ```text
 Twiggy-Genie/
 ├── .gitignore
-├── ARCHITECTURE.md                  # Mermaid diagram, walkthrough Q&A, scaling path
+├── ARCHITECTURE.md                  # Diagrams, design decisions, data model & trade-offs
 ├── README.md
 ├── data/                            # Official dataset (120 restaurants, 3,000 dishes, 40 intents)
 ├── evals/reports/                   # latest.{json,md} + timestamped eval snapshots
@@ -301,7 +301,7 @@ Twiggy-Genie/
     └── src/
         ├── astryx-themes.ts         # Generated Astryx theme module (neutral)
         ├── app/
-        │   ├── page.tsx             # Judge-ready Astryx landing page (/)
+        │   ├── page.tsx             # Landing page & interactive preview (/)
         │   ├── layout.tsx           # Metadata, OpenGraph, Twitter tags
         │   ├── globals.css          # Tailwind v4 + Astryx cascade layer order
         │   ├── icon.svg             # Custom SVG favicon
@@ -406,7 +406,7 @@ Open `http://localhost:3000`.
   - **Bengaluru · Veg · No Peanut** (₹500)
   - **Mumbai · Jain** (₹450)
   - **Chennai · Non-Veg · No Shellfish** (₹600)
-  - Each click calls `POST /api/eval/token` to create a **fresh isolated user** — concurrent judges never collide on each other's carts or orders.
+  - Each click calls `POST /api/eval/token` to create a **fresh isolated user** — concurrent visitors never share carts or affect each other's orders.
 - **Custom account:** Register at `/signup` and configure preferences in `/onboarding` or `/profile`.
 - **External MCP clients:** Click **Connect AI** in the navbar to copy the live `/mcp` URL, your private access key, client JSON config, or quick connection test command.
 
@@ -447,7 +447,7 @@ npx astryx doctor
 
 ## API Reference
 
-### Required Evaluator Token Contract (`POST /api/eval/token`)
+### Test Token Endpoint (`POST /api/eval/token`)
 
 Creates a fresh isolated user with the requested profile and returns a Bearer token accepted by both `/api/*` and `/mcp`.
 
@@ -499,7 +499,7 @@ Creates a fresh isolated user with the requested profile and returns a Bearer to
 ## Engineering Decisions
 
 - **Why `confirmation_id` lives in code:** Probabilistic LLM compliance fails under ambiguity and prompt injections. A DB row bound to `user_id` + `cart_hash` + `expires_at` + `used_at IS NULL` makes unconfirmed, replayed, or cart-swapped orders impossible.
-- **Why Genie calls `/mcp` instead of services directly:** Guarantees 100% parity between the web chat, external AI assistants (Cursor/Claude/Inspector), and automated graders.
+- **Why Genie calls `/mcp` instead of services directly:** Guarantees 100% parity between the web chat, external AI assistants (Cursor/Claude/Inspector), and automated test clients.
 - **Why elapsed-time order simulation:** Computing `status` from `placed_at` keeps order progression accurate even across restarts or horizontal scaling.
 - **Why MapLibre GL + Esri + OSRM instead of Google Maps:** Real satellite tiles, real road routes, tilt view, and smooth rider animation with **zero API keys**.
 
@@ -515,7 +515,7 @@ Creates a fresh isolated user with the requested profile and returns a Bearer to
 | Code-level guardrails | Done | Diet, allergens, closed, `>₹2,000` gate, injection sanitizer |
 | Genie streaming agent | Done | Multi-turn edits, 1 clarifying Q, preview-before-order |
 | Evals (25 live intents) | Done | `96%` (`24/25`), `0` violations |
-| Judge-ready Astryx landing page | Done | Interactive preview + `Show MCP JSON` toggle |
+| Landing page & interactive preview | Done | Astryx UI + `Show technical details` toggle |
 | Live SSE tracking + road map | Done | Demo route (not live GPS); MapLibre + OSRM |
 | Voice ordering (in & out) | Done | Web Speech API (`en-IN`), zero API keys |
 | Hinglish & time-of-day prompts | Done | Natural Hinglish replies + meal-period starters |
@@ -542,7 +542,7 @@ AI coding assistants were used as pair programmers during development; every cha
 - Code-level guardrails, confirmation gate, `>₹2,000` double confirmation, and prompt-injection sanitizer
 - Genie streaming web app with voice, Hinglish, time-of-day prompts, 4-check preview cards, and grouped step traces
 - Live SSE tracking + free MapLibre satellite/street road-route map
-- Judge-ready Astryx landing page with interactive demo, OG image, 404, `robots.txt`, and `sitemap.xml`
+- Astryx landing page with interactive preview, OG image, 404, `robots.txt`, and `sitemap.xml`
 - 14/14 passing unit & integration tests + 25-intent eval suite (`96%`, `0` violations)
 
 **Next**

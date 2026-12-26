@@ -200,7 +200,7 @@ export function InteractiveDemoSection() {
             <HStack gap={2}>
               {!loading && (
                 <Button
-                  label={showRawJson ? "Hide MCP JSON" : "Show MCP JSON"}
+                  label={showRawJson ? "Hide technical details" : "Show technical details"}
                   variant="secondary"
                   size="sm"
                   icon={<Code2 className="h-3.5 w-3.5" />}
@@ -242,8 +242,8 @@ export function InteractiveDemoSection() {
                 </Text>
                 <Text size="xsm" color="secondary" justify="center">
                   Inspect how Genie searches safely, blocks allergens, and pauses
-                  before placing large orders. Preview uses static sample data;
-                  launch the live demo for real Gemini + Postgres calls.
+                  before placing large orders. Preview uses sample data;
+                  launch the live app for real AI searches and live menu data.
                 </Text>
               </VStack>
             ) : loading ? (

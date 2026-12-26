@@ -66,6 +66,13 @@ function stripMarkdownForSpeech(text: string): string {
     .trim();
 }
 
+const DIET_LABELS: Record<string, string> = {
+  veg: "Vegetarian",
+  jain: "Jain",
+  eggetarian: "Eggetarian",
+  nonveg: "Non-Veg",
+};
+
 function formatOrderStatus(status: string): string {
   const labels: Record<string, string> = {
     PLACED: "Placed",
@@ -726,7 +733,7 @@ export default function ChatPage() {
                     Hey {user.name.split(" ")[0]}, what are you craving?
                   </h1>
                   <p className="text-sm text-slate-500">
-                    Filtering for <strong className="capitalize">{user.diet}</strong>{" "}
+                    Filtering for <strong>{DIET_LABELS[user.diet] ?? user.diet}</strong>{" "}
                     in <strong>{user.city}</strong>
                     {user.allergens.length > 0
                       ? ` · blocking ${user.allergens.join(", ")}`
