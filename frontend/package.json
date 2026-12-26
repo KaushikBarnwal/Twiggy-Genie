@@ -9,6 +9,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.33",
+    "@astryxdesign/theme-neutral": "^0.7.33",
     "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",
     "next": "16.5.3",
@@ -16,6 +18,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.33",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

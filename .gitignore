@@ -48,6 +48,10 @@ evals/tmp/
 .render/
 .railway/
 
+# Local AI agent docs
+frontend/GEMINI.md
+frontend/AGENTS.md
+
 # OS & editor files
 .DS_Store
 Thumbs.db
