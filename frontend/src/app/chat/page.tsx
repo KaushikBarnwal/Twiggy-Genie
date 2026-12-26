@@ -48,15 +48,46 @@ import type {
   UserProfile,
 } from "@/lib/types";
 
+interface SpeechResultLike {
+  isFinal?: boolean;
+  0?: { transcript: string };
+}
+
 interface BrowserSpeechRecognition {
   lang: string;
   interimResults: boolean;
   maxAlternatives: number;
   start: () => void;
   stop: () => void;
-  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult: ((ev: { resultIndex?: number; results: ArrayLike<SpeechResultLike> }) => void) | null;
   onerror: (() => void) | null;
   onend: (() => void) | null;
+}
+
+function VoiceWave({
+  bars = 5,
+  colorClass = "bg-red-500",
+  heightClass = "h-4",
+}: {
+  bars?: number;
+  colorClass?: string;
+  heightClass?: string;
+}) {
+  const delays = [0, 140, 260, 120, 310];
+  return (
+    <span
+      className={`inline-flex items-center gap-[2px] ${heightClass}`}
+      aria-hidden="true"
+    >
+      {Array.from({ length: bars }).map((_, idx) => (
+        <span
+          key={idx}
+          className={`w-[3px] h-full rounded-full voice-wave-bar ${colorClass}`}
+          style={{ animationDelay: `${delays[idx % delays.length]}ms` }}
+        />
+      ))}
+    </span>
+  );
 }
 
 function stripMarkdownForSpeech(text: string): string {
@@ -115,6 +146,7 @@ export default function ChatPage() {
   const [activeOrders, setActiveOrders] = useState<Record<string, OrderDetail>>({});
   const [latestActiveOrder, setLatestActiveOrder] = useState<OrderDetail | null>(null);
   const [listening, setListening] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState("");
   const voiceSupported = useSyncExternalStore(
     subscribeNoop,
     getVoiceSupportedSnapshot,
@@ -183,22 +215,43 @@ export default function ChatPage() {
 
     const rec = new Ctor();
     rec.lang = "en-IN";
-    rec.interimResults = false;
+    rec.interimResults = true;
     rec.maxAlternatives = 1;
     rec.onresult = (ev) => {
-      const transcript = ev.results?.[0]?.[0]?.transcript?.trim();
-      if (transcript) {
-        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      let finalChunk = "";
+      let interimChunk = "";
+      const startIdx = ev.resultIndex ?? 0;
+      for (let i = startIdx; i < ev.results.length; i++) {
+        const result = ev.results[i];
+        const piece = result?.[0]?.transcript ?? "";
+        if (result?.isFinal) {
+          finalChunk += piece;
+        } else {
+          interimChunk += piece;
+        }
       }
+      const trimmedFinal = finalChunk.trim();
+      if (trimmedFinal) {
+        setInput((prev) => (prev ? `${prev} ${trimmedFinal}` : trimmedFinal));
+      }
+      setInterimTranscript(interimChunk.trim());
     };
-    rec.onerror = () => setListening(false);
-    rec.onend = () => setListening(false);
+    rec.onerror = () => {
+      setListening(false);
+      setInterimTranscript("");
+    };
+    rec.onend = () => {
+      setListening(false);
+      setInterimTranscript("");
+    };
     recognitionRef.current = rec;
     try {
+      setInterimTranscript("");
       setListening(true);
       rec.start();
     } catch {
       setListening(false);
+      setInterimTranscript("");
       setErrorBanner("Could not start microphone. Please allow mic permission.");
     }
   };
@@ -211,6 +264,7 @@ export default function ChatPage() {
     }
     setStreaming(false);
     setListening(false);
+    setInterimTranscript("");
     setSpeakingMsgId(null);
     setErrorBanner(null);
     setMessages([]);
@@ -796,10 +850,24 @@ export default function ChatPage() {
                               type="button"
                               onClick={() => speakText(msg.id, msg.content)}
                               title={speakingMsgId === msg.id ? "Stop speaking" : "Read aloud"}
-                              className="p-0.5 rounded text-slate-400 hover:text-orange-600 transition cursor-pointer"
+                              className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 transition cursor-pointer ${
+                                speakingMsgId === msg.id
+                                  ? "bg-orange-50 text-orange-700 border border-orange-200"
+                                  : "text-slate-400 hover:text-orange-600"
+                              }`}
                             >
                               {speakingMsgId === msg.id ? (
-                                <VolumeX className="h-3.5 w-3.5 text-orange-600" />
+                                <>
+                                  <VoiceWave
+                                    bars={3}
+                                    colorClass="bg-orange-500"
+                                    heightClass="h-3"
+                                  />
+                                  <span className="text-[10px] font-semibold">
+                                    Speaking…
+                                  </span>
+                                  <VolumeX className="h-3 w-3" />
+                                </>
                               ) : (
                                 <Volume2 className="h-3.5 w-3.5" />
                               )}
@@ -900,7 +968,31 @@ export default function ChatPage() {
 
           {/* Composer (always pinned to viewport bottom) */}
           <div className="shrink-0 border-t border-slate-200 bg-white p-3 sm:p-4 space-y-2">
-            {messages.length > 0 && !streaming && (
+            {listening && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="max-w-2xl mx-auto flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50/80 px-3.5 py-2 text-xs text-red-900"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <VoiceWave bars={5} colorClass="bg-red-500" heightClass="h-4" />
+                  <span className="font-semibold shrink-0">Listening…</span>
+                  <span className="text-red-700/90 italic truncate">
+                    {interimTranscript
+                      ? `"${interimTranscript}"`
+                      : "Speak your order now"}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  className="shrink-0 rounded-lg bg-white border border-red-200 px-2 py-0.5 text-[11px] font-semibold text-red-700 hover:bg-red-100 transition cursor-pointer"
+                >
+                  Stop
+                </button>
+              </div>
+            )}
+            {messages.length > 0 && !streaming && !listening && (
               <div className="max-w-2xl mx-auto flex flex-wrap items-center gap-1.5">
                 {["Make it two", "Swap for something less spicy", "Show my cart", "Preview my order"].map(
                   (quick) => (
@@ -919,6 +1011,11 @@ export default function ChatPage() {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                if (listening) {
+                  recognitionRef.current?.stop();
+                  setListening(false);
+                  setInterimTranscript("");
+                }
                 void sendMessage();
               }}
               className="max-w-2xl mx-auto flex items-end gap-2"

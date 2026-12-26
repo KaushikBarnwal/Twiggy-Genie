@@ -75,18 +75,56 @@ function buildRasterStyle(mode: MapMode): maplibregl.StyleSpecification {
   };
 }
 
+function computeBearingDeg(a: LngLat, b: LngLat): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const lat1 = toRad(a[1]);
+  const lat2 = toRad(b[1]);
+  const dLng = toRad(b[0] - a[0]);
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x =
+    Math.cos(lat1) * Math.sin(lat2) -
+    Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
 function splitRouteByProgress(
   coords: LngLat[],
   progress: number
-): { position: LngLat; traveled: LngLat[]; remaining: LngLat[] } {
+): { position: LngLat; bearingDeg: number; traveled: LngLat[]; remaining: LngLat[] } {
   if (coords.length === 0) {
-    return { position: [77.5946, 12.9716], traveled: [], remaining: [] };
+    return {
+      position: [77.5946, 12.9716],
+      bearingDeg: 0,
+      traveled: [],
+      remaining: [],
+    };
   }
-  if (coords.length === 1 || progress <= 0) {
-    return { position: coords[0]!, traveled: [], remaining: coords };
+  if (coords.length === 1) {
+    return {
+      position: coords[0]!,
+      bearingDeg: 0,
+      traveled: [],
+      remaining: coords,
+    };
+  }
+  if (progress <= 0) {
+    return {
+      position: coords[0]!,
+      bearingDeg: computeBearingDeg(coords[0]!, coords[1]!),
+      traveled: [],
+      remaining: coords,
+    };
   }
   if (progress >= 1) {
-    return { position: coords[coords.length - 1]!, traveled: coords, remaining: [] };
+    return {
+      position: coords[coords.length - 1]!,
+      bearingDeg: computeBearingDeg(
+        coords[coords.length - 2]!,
+        coords[coords.length - 1]!
+      ),
+      traveled: coords,
+      remaining: [],
+    };
   }
 
   const cum: number[] = [0];
@@ -96,7 +134,12 @@ function splitRouteByProgress(
     cum.push(total);
   }
   if (total === 0) {
-    return { position: coords[0]!, traveled: [], remaining: coords };
+    return {
+      position: coords[0]!,
+      bearingDeg: 0,
+      traveled: [],
+      remaining: coords,
+    };
   }
 
   const target = progress * total;
@@ -110,12 +153,105 @@ function splitRouteByProgress(
       const mid: LngLat = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
       return {
         position: mid,
+        bearingDeg: computeBearingDeg(a, b),
         traveled: [...coords.slice(0, i), mid],
         remaining: [mid, ...coords.slice(i)],
       };
     }
   }
-  return { position: coords[coords.length - 1]!, traveled: coords, remaining: [] };
+  return {
+    position: coords[coords.length - 1]!,
+    bearingDeg: computeBearingDeg(
+      coords[coords.length - 2]!,
+      coords[coords.length - 1]!
+    ),
+    traveled: coords,
+    remaining: [],
+  };
+}
+
+function makeRiderPin(): {
+  element: HTMLDivElement;
+  headingRing: HTMLDivElement;
+  scooterIcon: HTMLSpanElement;
+} {
+  const size = 38;
+  const wrap = document.createElement("div");
+  wrap.style.position = "relative";
+  wrap.style.width = `${size}px`;
+  wrap.style.height = `${size}px`;
+  wrap.style.pointerEvents = "none";
+
+  // Expanding radar halo behind active rider
+  const ring = document.createElement("div");
+  ring.className = "rider-pulse-ring";
+  ring.style.position = "absolute";
+  ring.style.inset = "0";
+  ring.style.borderRadius = "9999px";
+  ring.style.background = "rgba(22,163,74,0.38)";
+  wrap.appendChild(ring);
+
+  // Rotating directional heading chevron around the dot rim (always faces down the road)
+  const headingRing = document.createElement("div");
+  headingRing.style.position = "absolute";
+  headingRing.style.inset = "-8px";
+  headingRing.style.borderRadius = "9999px";
+  headingRing.style.transition = "transform 140ms linear";
+  headingRing.style.pointerEvents = "none";
+
+  const arrow = document.createElement("div");
+  arrow.style.position = "absolute";
+  arrow.style.top = "-2px";
+  arrow.style.left = "50%";
+  arrow.style.transform = "translateX(-50%)";
+  arrow.style.width = "0";
+  arrow.style.height = "0";
+  arrow.style.borderLeft = "6px solid transparent";
+  arrow.style.borderRight = "6px solid transparent";
+  arrow.style.borderBottom = "10px solid #16a34a";
+  arrow.style.filter = "drop-shadow(0 1px 2px rgba(0,0,0,0.4))";
+  headingRing.appendChild(arrow);
+  wrap.appendChild(headingRing);
+
+  // Core circular rider badge
+  const dot = document.createElement("div");
+  dot.style.position = "relative";
+  dot.style.width = `${size}px`;
+  dot.style.height = `${size}px`;
+  dot.style.borderRadius = "9999px";
+  dot.style.background = "#16a34a";
+  dot.style.border = "2.5px solid #ffffff";
+  dot.style.boxShadow = "0 4px 12px rgba(0,0,0,0.35)";
+  dot.style.display = "flex";
+  dot.style.alignItems = "center";
+  dot.style.justifyContent = "center";
+
+  const scooterIcon = document.createElement("span");
+  scooterIcon.textContent = "🛵";
+  scooterIcon.style.fontSize = "19px";
+  scooterIcon.style.lineHeight = "1";
+  scooterIcon.style.transition = "transform 180ms ease";
+  dot.appendChild(scooterIcon);
+  wrap.appendChild(dot);
+
+  // Fixed non-rotating label pill
+  const tag = document.createElement("div");
+  tag.textContent = "Rider";
+  tag.style.position = "absolute";
+  tag.style.top = "calc(100% + 6px)";
+  tag.style.left = "50%";
+  tag.style.transform = "translateX(-50%)";
+  tag.style.background = "rgba(15,23,42,0.9)";
+  tag.style.color = "#ffffff";
+  tag.style.fontSize = "10px";
+  tag.style.fontWeight = "600";
+  tag.style.padding = "1px 6px";
+  tag.style.borderRadius = "9999px";
+  tag.style.whiteSpace = "nowrap";
+  tag.style.boxShadow = "0 2px 6px rgba(0,0,0,0.25)";
+  wrap.appendChild(tag);
+
+  return { element: wrap, headingRing, scooterIcon };
 }
 
 function makeLabeledPin(
@@ -272,10 +408,13 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const homeMarkerRef = useRef<maplibregl.Marker | null>(null);
   const riderMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const riderHeadingRef = useRef<HTMLDivElement | null>(null);
+  const riderScooterRef = useRef<HTMLSpanElement | null>(null);
   const styleReadyRef = useRef(false);
   const routeRef = useRef<LngLat[]>([]);
   const progressRef = useRef(0);
   const statusRef = useRef<OrderDetail["status"]>(order.status);
+  const placedAtRef = useRef(order.placed_at);
 
   const [mode, setMode] = useState<MapMode>("satellite");
   const [tilted, setTilted] = useState(true);
@@ -329,6 +468,9 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
   useEffect(() => {
     statusRef.current = order.status;
   }, [order.status]);
+  useEffect(() => {
+    placedAtRef.current = order.placed_at;
+  }, [order.placed_at]);
 
   // Fetch real road polyline from free OSRM API (with straight-line fallback)
   useEffect(() => {
@@ -377,15 +519,66 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
     };
   }, [restPoint, userPoint]);
 
-  // Advance simulated rider progress smoothly while OUT_FOR_DELIVERY
+  // 60fps gliding + bearing-rotated rider animation while OUT_FOR_DELIVERY (zero React re-render per frame)
   useEffect(() => {
     if (order.status !== "OUT_FOR_DELIVERY") return;
 
-    const timer = setInterval(() => {
-      setNowMs(Date.now());
-    }, 500);
-    return () => clearInterval(timer);
-  }, [order.status]);
+    let rafId = 0;
+    let lastRouteSync = 0;
+    let lastUiTick = 0;
+
+    const frame = (ts: number) => {
+      const now = Date.now();
+      const placedMs = new Date(placedAtRef.current).getTime();
+      const elapsedSec = (now - placedMs) / 1000;
+      const p = Math.min(0.99, Math.max(0.03, (elapsedSec - 90) / 60));
+      progressRef.current = p;
+
+      const map = mapRef.current;
+      const rider = riderMarkerRef.current;
+      const coords =
+        routeRef.current.length >= 2
+          ? routeRef.current
+          : restPoint && userPoint
+          ? [restPoint, userPoint]
+          : [];
+
+      if (rider && coords.length >= 2) {
+        const { position, bearingDeg } = splitRouteByProgress(coords, p);
+        rider.getElement().style.display = "block";
+        rider.setLngLat(position);
+
+        // Rotate directional arrow relative to map bearing so heading stays accurate in tilted/rotated view
+        const relativeBearing = map ? bearingDeg - map.getBearing() : bearingDeg;
+        if (riderHeadingRef.current) {
+          riderHeadingRef.current.style.transform = `rotate(${relativeBearing}deg)`;
+        }
+        // Keep scooter emoji upright while flipping left/right based on horizontal travel direction
+        if (riderScooterRef.current) {
+          const norm = ((relativeBearing % 360) + 360) % 360;
+          riderScooterRef.current.style.transform =
+            norm > 0 && norm < 180 ? "scaleX(-1)" : "scaleX(1)";
+        }
+      }
+
+      // Update GeoJSON split line at ~10 fps to keep MapLibre worker light
+      if (map && styleReadyRef.current && routeRef.current.length >= 2 && ts - lastRouteSync >= 100) {
+        lastRouteSync = ts;
+        upsertRouteLayers(map, routeRef.current, p, statusRef.current);
+      }
+
+      // Sync React distance-left telemetry bar once per second
+      if (ts - lastUiTick >= 1000) {
+        lastUiTick = ts;
+        setNowMs(now);
+      }
+
+      rafId = window.requestAnimationFrame(frame);
+    };
+
+    rafId = window.requestAnimationFrame(frame);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [order.status, restPoint, userPoint]);
 
   // Initialize MapLibre GL map once per coordinate pair
   useEffect(() => {
@@ -425,13 +618,16 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
       .addTo(map);
     homeMarkerRef.current = homeMarker;
 
+    const riderPin = makeRiderPin();
     const riderMarker = new maplibregl.Marker({
-      element: makeLabeledPin("🛵", "Rider", "#16a34a", 36, true),
+      element: riderPin.element,
       anchor: "center",
     })
       .setLngLat(restPoint)
       .addTo(map);
     riderMarkerRef.current = riderMarker;
+    riderHeadingRef.current = riderPin.headingRing;
+    riderScooterRef.current = riderPin.scooterIcon;
 
     const drawCurrentRoute = () => {
       if (mapRef.current !== map) return;
@@ -462,6 +658,8 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
       riderMarker.remove();
       homeMarkerRef.current = null;
       riderMarkerRef.current = null;
+      riderHeadingRef.current = null;
+      riderScooterRef.current = null;
       mapRef.current = null;
       map.remove();
     };
@@ -506,7 +704,7 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
         : [];
     if (coords.length === 0) return;
 
-    const { position } = splitRouteByProgress(coords, progress);
+    const { position, bearingDeg } = splitRouteByProgress(coords, progress);
 
     // Swap Home pin cleanly to green Delivered badge once completed
     const homeEl = home.getElement();
@@ -528,8 +726,13 @@ export function LiveDeliveryMap({ order }: LiveDeliveryMapProps) {
 
     // Show Rider ONLY while actively delivering (prevents overlap at restaurant or home!)
     if (order.status === "OUT_FOR_DELIVERY") {
-      rider.getElement().style.display = "flex";
+      rider.getElement().style.display = "block";
       rider.setLngLat(position);
+      const map = mapRef.current;
+      const relativeBearing = map ? bearingDeg - map.getBearing() : bearingDeg;
+      if (riderHeadingRef.current) {
+        riderHeadingRef.current.style.transform = `rotate(${relativeBearing}deg)`;
+      }
     } else {
       rider.getElement().style.display = "none";
     }
