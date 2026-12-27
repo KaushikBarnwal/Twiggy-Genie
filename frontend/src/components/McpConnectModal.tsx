@@ -44,28 +44,35 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
     token.length > 20
       ? `${token.slice(0, 12)}...${token.slice(-8)}`
       : "••••••••••••";
+  const displayedToken = revealToken ? token : maskedToken;
 
-  const clientConfig = JSON.stringify(
-    {
-      mcpServers: {
-        "twiggy-genie": {
-          type: "http",
-          url: mcpUrl,
-          headers: {
-            Authorization: `Bearer ${token}`,
+  const buildClientConfig = (value: string) =>
+    JSON.stringify(
+      {
+        mcpServers: {
+          "twiggy-genie": {
+            type: "http",
+            url: mcpUrl,
+            headers: {
+              Authorization: `Bearer ${value}`,
+            },
           },
         },
       },
-    },
-    null,
-    2
-  );
+      null,
+      2
+    );
 
-  const curlSnippet = `curl -X POST ${mcpUrl} \\
+  const buildCurlSnippet = (value: string) => `curl -X POST ${mcpUrl} \\
   -H "Content-Type: application/json" \\
   -H "Accept: application/json, text/event-stream" \\
-  -H "Authorization: Bearer ${token}" \\
+  -H "Authorization: Bearer ${value}" \\
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'`;
+
+  const clientConfig = buildClientConfig(token);
+  const displayedClientConfig = buildClientConfig(displayedToken);
+  const curlSnippet = buildCurlSnippet(token);
+  const displayedCurlSnippet = buildCurlSnippet(displayedToken);
 
   const copy = async (key: string, value: string) => {
     try {
@@ -202,7 +209,7 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
               </button>
             </div>
             <pre className="rounded-lg border border-slate-200 bg-slate-900 text-slate-100 p-3 font-mono text-[11px] overflow-x-auto max-h-40">
-              {clientConfig}
+              {displayedClientConfig}
             </pre>
           </div>
 
@@ -227,7 +234,7 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
               </button>
             </div>
             <pre className="rounded-lg border border-slate-200 bg-slate-50 text-slate-800 p-3 font-mono text-[11px] overflow-x-auto">
-              {curlSnippet}
+              {displayedCurlSnippet}
             </pre>
           </div>
 

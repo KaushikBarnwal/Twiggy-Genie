@@ -63,8 +63,8 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
         lockHeight ? "h-dvh overflow-hidden" : "min-h-screen"
       }`}
     >
-      <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur px-4 flex items-center justify-between gap-3">
-        <HStack gap={3} vAlign="center" className="min-w-0">
+      <header className="sticky top-0 z-30 h-14 shrink-0 border-b border-slate-200 bg-white/95 backdrop-blur px-3 sm:px-4 flex items-center justify-between gap-2">
+        <HStack gap={3} vAlign="center" className="min-w-0 shrink-0">
           <Link
             href="/chat"
             className="flex items-center gap-2 shrink-0 no-underline"
@@ -74,11 +74,13 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
               alt="Twiggy Genie"
               width={32}
               height={32}
-              className="h-8 w-8 rounded-lg shadow-sm"
+              className="h-8 w-8 rounded-lg shadow-sm shrink-0"
             />
-            <Text size="sm" weight="semibold" color="primary">
-              Twiggy Genie
-            </Text>
+            <span className="hidden sm:inline whitespace-nowrap">
+              <Text size="sm" weight="semibold" color="primary">
+                Twiggy Genie
+              </Text>
+            </span>
           </Link>
 
           <div className="hidden lg:flex items-center gap-1.5 ml-1">
@@ -106,7 +108,7 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
           </div>
         </HStack>
 
-        <nav className="flex items-center gap-1">
+        <nav className="flex items-center gap-1 shrink-0">
           {navItems.map(({ href, label, icon: Icon }) => {
             const active =
               pathname === href ||
@@ -117,25 +119,38 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
                 href={href}
                 aria-label={label}
                 title={label}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition ${
+                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-sm font-medium transition shrink-0 ${
                   active
                     ? "bg-orange-50 text-orange-700"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-4 w-4 shrink-0" />
                 <span className="hidden sm:inline">{label}</span>
               </Link>
             );
           })}
-          <Button
-            label="Connect AI"
-            variant="secondary"
-            size="sm"
-            icon={<Plug className="h-3.5 w-3.5" />}
-            tooltip="Connect another AI assistant"
-            onClick={() => setMcpOpen(true)}
-          />
+          <span className="sm:hidden shrink-0">
+            <Button
+              label="Connect AI"
+              variant="secondary"
+              size="sm"
+              isIconOnly
+              icon={<Plug className="h-3.5 w-3.5" />}
+              tooltip="Connect another AI assistant"
+              onClick={() => setMcpOpen(true)}
+            />
+          </span>
+          <span className="hidden sm:inline-flex shrink-0">
+            <Button
+              label="Connect AI"
+              variant="secondary"
+              size="sm"
+              icon={<Plug className="h-3.5 w-3.5" />}
+              tooltip="Connect another AI assistant"
+              onClick={() => setMcpOpen(true)}
+            />
+          </span>
           <Button
             label="Log out"
             variant="ghost"
