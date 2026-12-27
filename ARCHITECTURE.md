@@ -214,11 +214,11 @@ Measured via `backend/src/evals/run-evals.ts` (`evals/reports/latest.json`, `eva
 
 ## Deployment & Environment
 
-| Component | Runtime / Default Local URL | Production Target |
-| :--- | :--- | :--- |
-| **Frontend** | Next.js 16 · `http://localhost:3000` | Vercel (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`) |
-| **Backend & MCP** | Express 5 · `http://localhost:4000` (`/mcp`, `/health`) | Any Node.js 20+ host (`PORT`, `CORS_ORIGIN`, `MCP_SERVER_URL`) |
-| **Database** | PostgreSQL (Neon) | Neon pooled Postgres (`DATABASE_URL` with `?sslmode=require`) |
+| Component | Live URL | Local Default | Platform |
+| :--- | :--- | :--- | :--- |
+| **Frontend** | `https://try-twiggy-genie.vercel.app` | `http://localhost:3000` | Vercel (`NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL`) |
+| **Backend & MCP** | `https://twiggy-genie-mcp.up.railway.app` (`/mcp`, `/health`) | `http://localhost:4000` | Railway Docker (`backend/Dockerfile`, `backend/railway.json`) |
+| **Database** | Hosted Neon Postgres | Pooled `DATABASE_URL` | Neon (`?sslmode=require`) |
 
 Required backend variables (documented in `backend/.env.example`): `DATABASE_URL`, `JWT_SECRET`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GENIE_MODEL` (`gemini-3.5-flash-lite`), `CORS_ORIGIN`, `MCP_SERVER_URL`, `CONFIRMATION_TTL_SECONDS` (`300`), and `HIGH_VALUE_THRESHOLD_INR` (`2000`).
 

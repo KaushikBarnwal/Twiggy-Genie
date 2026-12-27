@@ -23,7 +23,7 @@ Twiggy Genie is a full-stack food-ordering platform combining a conversational *
 
 <br />
 
-[Overview](#overview) · [Architecture](#system-architecture) · [MCP Tools](#mcp-integration) · [Guardrails](#security-and-guardrails) · [Eval Results](#evaluation-results) · [Local Setup](#local-development) · [API Reference](#api-reference) · [GitHub](https://github.com/KaushikBarnwal/Twiggy-Genie)
+**[Live App](https://try-twiggy-genie.vercel.app)** · **[API & MCP](https://twiggy-genie-mcp.up.railway.app/health)** · [Overview](#overview) · [Architecture](#system-architecture) · [MCP Tools](#mcp-integration) · [Guardrails](#security-and-guardrails) · [Eval Results](#evaluation-results) · [Local Setup](#local-development) · [API Reference](#api-reference) · [GitHub](https://github.com/KaushikBarnwal/Twiggy-Genie)
 
 </div>
 
@@ -450,10 +450,16 @@ npx astryx doctor
 
 ## Deployment
 
-- **Backend + MCP (`/api/*`, `/mcp`):** Ready-to-deploy container files are included ([`backend/Dockerfile`](./backend/Dockerfile), [`backend/.dockerignore`](./backend/.dockerignore), [`backend/railway.json`](./backend/railway.json)). Set **Root Directory = `backend`** on **Railway** (or **Render / Fly.io**) and configure `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GENIE_MODEL`, and `MCP_SERVER_URL` (pointing to your public backend `/mcp`).
-  - Railway CLI quick deploy: `railway login`, then in `backend/` run `railway init` and `railway up`.
-- **Frontend:** Deploy on **Vercel** with **Root Directory = `frontend`**, setting `NEXT_PUBLIC_API_URL` (deployed backend origin) and `NEXT_PUBLIC_SITE_URL` (deployed frontend origin).
-- **Database:** Hosted on **Neon PostgreSQL**. Optional cleanup for old demo/eval users:
+| Service | Live URL | Platform |
+| :--- | :--- | :--- |
+| **Web App** | **https://try-twiggy-genie.vercel.app** | Vercel (`Root Directory: frontend`) |
+| **REST API & SSE** | **https://twiggy-genie-mcp.up.railway.app** (`/health`) | Railway Docker (`Root Directory: backend`) |
+| **Remote MCP Server** | **https://twiggy-genie-mcp.up.railway.app/mcp** | Railway (Streamable HTTP, Bearer JWT) |
+| **Database** | Hosted PostgreSQL | Neon (pooled) |
+
+- **Backend + MCP (`/api/*`, `/mcp`):** Deployed from [`backend/Dockerfile`](./backend/Dockerfile) and [`backend/railway.json`](./backend/railway.json) with `DATABASE_URL`, `JWT_SECRET`, `GOOGLE_GENERATIVE_AI_API_KEY`, `GENIE_MODEL=gemini-3.5-flash-lite`, `CORS_ORIGIN=https://try-twiggy-genie.vercel.app`, and `MCP_SERVER_URL=https://twiggy-genie-mcp.up.railway.app/mcp`.
+- **Frontend:** Deployed on **Vercel** with `NEXT_PUBLIC_API_URL=https://twiggy-genie-mcp.up.railway.app` and `NEXT_PUBLIC_SITE_URL=https://try-twiggy-genie.vercel.app`.
+- **Database:** Optional cleanup for old demo/eval users:
   ```sql
   DELETE FROM users WHERE is_eval_user = true AND created_at < NOW() - INTERVAL '1 day';
   ```
@@ -544,8 +550,8 @@ AI coding assistants were used as pair programmers during development; every cha
 
 | Tool | Used for | Verification |
 | :--- | :--- | :--- |
-| Antigravity (Gemini) | Scaffolding, guardrails, MCP server, Genie agent, Astryx landing page, MapLibre tracking, audits & bug fixes | `tsc`, `14/14` Vitest tests, `next build` (`14/14`), `astryx doctor`, live `25`-intent eval run |
-| Google Gemini (`gemini-3.5-flash-lite`) | Runtime LLM powering Genie | Live `25`-intent eval suite (`evals/reports/latest.json`) |
+| Antigravity (Gemini) | Scaffolding, guardrails, MCP server, Genie agent, Astryx UI, MapLibre tracking, audits & bug fixes | `tsc`, `14/14` Vitest tests, `next build` (`14/14`), `astryx doctor`, live `40`-intent eval run |
+| Google Gemini (`gemini-3.5-flash-lite`) | Runtime LLM powering Genie | Live `40`-intent eval suite (`evals/reports/latest.json`) |
 
 ---
 
@@ -559,10 +565,9 @@ AI coding assistants were used as pair programmers during development; every cha
 - Live SSE tracking + free MapLibre satellite/street road-route map
 - Astryx landing page with interactive preview, OG image, 404, `robots.txt`, and `sitemap.xml`
 - 14/14 passing unit & integration tests, MCP Inspector screenshots (`docs/`), and full 40-intent eval sweep (`31/31` clean passes, `0` violations)
-- Docker & Railway deployment configuration (`backend/Dockerfile`, `backend/railway.json`)
+- Live deployment on **Vercel** (`https://try-twiggy-genie.vercel.app`) + **Railway** (`https://twiggy-genie-mcp.up.railway.app/mcp`) + **Neon PostgreSQL**
 
 **Next**
-- Authenticate Railway (`railway login`) + connect Vercel to publish live URLs and record them here
 - Add preference memory from past orders into Genie's system prompt
 
 ---
