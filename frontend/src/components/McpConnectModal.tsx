@@ -195,7 +195,7 @@ export function McpConnectModal({ open, onClose }: McpConnectModalProps) {
               <button
                 type="button"
                 onClick={() => void copy("config", clientConfig)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {copiedKey === "config" ? (
                   <>

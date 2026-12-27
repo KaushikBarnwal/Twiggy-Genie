@@ -126,7 +126,15 @@ export function AppShell({ user, lockHeight, children }: AppShellProps) {
                 }`}
               >
                 <Icon className="h-4 w-4 shrink-0" />
-                <span className="hidden sm:inline">{label}</span>
+                <span
+                  className={
+                    href === "/chat" || href === "/orders"
+                      ? "text-xs sm:text-sm whitespace-nowrap"
+                      : "hidden sm:inline whitespace-nowrap"
+                  }
+                >
+                  {label}
+                </span>
               </Link>
             );
           })}
